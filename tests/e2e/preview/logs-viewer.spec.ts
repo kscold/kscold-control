@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 async function downloadText(page: Page, label: string) {
   const pending = page.waitForEvent('download');

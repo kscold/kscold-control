@@ -6,7 +6,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const endpoint = '**/api/repository/projects';
 const projects = ['store', 'mobile', 'preview-' + 'service-'.repeat(6)].map(

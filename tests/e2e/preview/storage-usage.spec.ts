@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const largeName = 'catalog' + 'backup'.repeat(14);
 const GiB = 1024 ** 3;

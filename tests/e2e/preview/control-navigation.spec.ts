@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { preview, readOnly, expectNoOverflow } from './support/control-preview';
+import {
+  preview,
+  readOnly,
+  expectNoOverflow,
+} from '../support/control-preview';
 
 async function openMenuPage(page: Page) {
   await preview(page);

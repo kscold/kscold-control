@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
-import type { ServiceMonitor } from '../../apps/frontend/src/features/uptime/model/uptime.types';
+import type { ServiceMonitor } from '../../../apps/frontend/src/features/uptime/model/uptime.types';
 import {
   expectNoOverflow,
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const now = new Date().toISOString();
 const healthy: ServiceMonitor = {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { preview, readOnly, sizes } from './support/control-preview';
+import { preview, readOnly, sizes } from '../support/control-preview';
 
 const labels = [
   'orders',

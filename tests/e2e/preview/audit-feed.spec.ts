@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const createdAt = new Date().toISOString();
 const event = {
