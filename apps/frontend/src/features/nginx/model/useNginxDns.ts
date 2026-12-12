@@ -37,18 +37,13 @@ export function useNginxDns() {
     try {
       const data = await nginxService.verifyDns(singleDnsCheck.trim());
       setSingleDnsResult(data);
-    } catch (e: any) {
+    } catch (e) {
       showAlert(
         'DNS 확인 실패: ' + (e instanceof Error ? e.message : String(e)),
       );
     } finally {
       setSingleDnsLoading(false);
     }
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    showAlert('클립보드에 복사되었습니다.');
   };
 
   return {
@@ -61,6 +56,5 @@ export function useNginxDns() {
     singleDnsLoading,
     loadDnsAll,
     handleSingleDnsCheck,
-    copyToClipboard,
   };
 }

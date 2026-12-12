@@ -4,10 +4,10 @@ import {
   XCircle,
   Server,
   AlertTriangle,
-  Copy,
   Search,
 } from 'lucide-react';
 import type { DnsCheckResult } from '../model/nginx.types';
+import { CopyTextButton } from '@/shared/ui/CopyTextButton';
 import {
   getDnsStatusIcon,
   getDnsStatusIconColor,
@@ -25,7 +25,6 @@ interface DnsCheckerProps {
   singleDnsLoading: boolean;
   onLoadDnsAll: () => void;
   onSingleDnsCheck: () => void;
-  copyToClipboard: (text: string) => void;
 }
 
 function DnsStatusIcon({ status, size }: { status: string; size: number }) {
@@ -46,7 +45,6 @@ export function DnsChecker({
   singleDnsLoading,
   onLoadDnsAll,
   onSingleDnsCheck,
-  copyToClipboard,
 }: DnsCheckerProps) {
   return (
     <>
@@ -61,13 +59,7 @@ export function DnsChecker({
                 {publicIp || '...'}
               </span>
               {publicIp && (
-                <button
-                  onClick={() => copyToClipboard(publicIp)}
-                  className="text-gray-500 hover:text-white transition"
-                  title="복사"
-                >
-                  <Copy size={13} />
-                </button>
+                <CopyTextButton text={publicIp} label="서버 공인 IP 복사" />
               )}
             </div>
           </div>
@@ -87,7 +79,7 @@ export function DnsChecker({
         <p className="text-sm text-gray-400 mb-2">개별 도메인 DNS 확인</p>
         <div className="flex gap-2">
           <input
-            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
+            className="min-w-0 flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
             placeholder="예: projectgamma.example.com"
             value={singleDnsCheck}
             onChange={(e) => setSingleDnsCheck(e.target.value)}
@@ -215,14 +207,10 @@ export function DnsChecker({
                       <span className="min-w-0 break-all font-mono text-xs text-white">
                         {rec.value}
                       </span>
-                      <button
-                        onClick={() => copyToClipboard(rec.value)}
-                        className="shrink-0 text-gray-600 transition hover:text-white"
-                        title="복사"
-                        aria-label={`${rec.value} 복사`}
-                      >
-                        <Copy size={11} />
-                      </button>
+                      <CopyTextButton
+                        text={rec.value}
+                        label={`${rec.value} 복사`}
+                      />
                     </div>
                     <span className="order-last col-span-full min-w-0 break-all pl-6 font-mono text-xs text-gray-500 sm:order-none sm:col-span-1 sm:pl-0">
                       <span className="font-sans text-[11px] text-gray-600 sm:hidden">

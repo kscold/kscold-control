@@ -1,6 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useState } from 'react';
+import { CopyTextButton } from './CopyTextButton';
 
 interface MarkdownRendererProps {
   content: string;
@@ -13,42 +13,18 @@ function CodeBlock({
   className?: string;
   children: React.ReactNode;
 }) {
-  const [copied, setCopied] = useState(false);
   const lang = className?.replace('language-', '') || '';
   const code = String(children).replace(/\n$/, '');
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
-    <div className="group relative my-3">
-      {lang && (
-        <div className="flex items-center justify-between rounded-t-2xl border border-white/8 border-b-0 bg-slate-800 px-3 py-2 text-xs text-slate-300">
-          <span>{lang}</span>
-          <button
-            onClick={handleCopy}
-            className="text-slate-400 transition-colors hover:text-white"
-          >
-            {copied ? '복사됨' : '복사'}
-          </button>
-        </div>
-      )}
-      <pre
-        className={`overflow-x-auto border border-white/8 bg-slate-950 p-4 text-sm ${lang ? 'rounded-b-2xl' : 'rounded-2xl'}`}
-      >
+    <div className="my-3 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-slate-950">
+      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-slate-800 pl-3 text-xs text-slate-300">
+        <span className="truncate">{lang}</span>
+        <CopyTextButton text={code} label="코드 복사" />
+      </div>
+      <pre className="overflow-x-auto p-4 text-sm">
         <code className="text-slate-200">{code}</code>
       </pre>
-      {!lang && (
-        <button
-          onClick={handleCopy}
-          className="absolute right-2 top-2 rounded-lg bg-slate-800 px-2 py-1 text-xs text-slate-400 opacity-0 transition-all group-hover:opacity-100 hover:text-white"
-        >
-          {copied ? '복사됨' : '복사'}
-        </button>
-      )}
     </div>
   );
 }
@@ -58,6 +34,9 @@ export function MarkdownRenderer({ content }: MarkdownRendererProps) {
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       components={{
+        pre({ children }) {
+          return <>{children}</>;
+        },
         code({ className, children, ...props }) {
           const isInline = !className && !String(children).includes('\n');
           if (isInline) {
