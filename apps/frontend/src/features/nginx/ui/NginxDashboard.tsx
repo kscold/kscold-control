@@ -7,7 +7,10 @@ import {
   RefreshCw,
   Lock,
   Wifi,
+  X,
 } from 'lucide-react';
+import { PERMISSIONS } from '@/shared/config/permissions';
+import { usePermissions } from '@/shared/model';
 import type { TabType } from '../model/nginx.types';
 import { emptyForm } from '../model/nginx.types';
 import { useNginxSites } from '../model/useNginxSites';
@@ -20,30 +23,38 @@ import { CertList } from './CertList';
 import { DnsChecker } from './DnsChecker';
 import { SslIssueModal } from './SslIssueModal';
 
+const tabs = [
+  { id: 'proxy', label: '프록시', icon: Globe },
+  { id: 'ssl', label: 'SSL 인증서', icon: Lock },
+  { id: 'dns', label: 'DNS 관리', icon: Wifi },
+] satisfies { id: TabType; label: string; icon: typeof Globe }[];
+
 export function NginxDashboard() {
+  const { hasPermission } = usePermissions();
+  const canWrite = hasPermission(PERMISSIONS.SYSTEM_WRITE);
   const [tab, setTab] = useState<TabType>('proxy');
   const [searchParams, setSearchParams] = useSearchParams();
 
   const sitesHook = useNginxSites();
   const configHook = useNginxConfig();
   const certsHook = useNginxCerts();
+  const { certificates, renewal, loadCerts } = certsHook;
   const dnsHook = useNginxDns();
 
   useEffect(() => {
     sitesHook.loadSites();
-    certsHook.loadCerts();
   }, []);
 
   useEffect(() => {
-    if (tab === 'ssl') certsHook.loadCerts();
+    if (tab === 'ssl') loadCerts();
     if (tab === 'dns') dnsHook.loadDnsAll();
-  }, [tab]);
+  }, [tab, loadCerts]);
 
   // 컨테이너 카드에서 넘어온 경우 생성 모달을 자동으로 연다
   useEffect(() => {
     const upstream = searchParams.get('upstream');
     const name = searchParams.get('name');
-    if (upstream && name) {
+    if (canWrite && upstream && name) {
       setTab('proxy');
       sitesHook.setEditingName(null);
       sitesHook.setForm({
@@ -56,7 +67,7 @@ export function NginxDashboard() {
       sitesHook.setShowModal(true);
       setSearchParams({});
     }
-  }, [searchParams]);
+  }, [searchParams, canWrite]);
 
   const handleNavigateDns = (domain: string) => {
     setTab('dns');
@@ -66,74 +77,66 @@ export function NginxDashboard() {
 
   return (
     <div className="h-full overflow-auto p-4 sm:p-6 bg-gray-950">
-      {/* 헤더 */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-        <h2 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
-          <Globe size={22} className="text-green-400" />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-white sm:text-2xl">
+          <Globe
+            size={22}
+            className="hidden text-green-400 min-[370px]:block"
+          />
           Nginx 관리
         </h2>
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={configHook.handleTest}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition"
+            className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition"
           >
             <CheckCircle size={15} />
             테스트
           </button>
-          <button
-            onClick={configHook.handleReload}
-            disabled={configHook.reloading}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition disabled:opacity-50"
-          >
-            <RefreshCw
-              size={15}
-              className={configHook.reloading ? 'animate-spin' : ''}
-            />
-            리로드
-          </button>
+          {canWrite && (
+            <button
+              onClick={configHook.handleReload}
+              disabled={configHook.reloading}
+              className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition disabled:opacity-50"
+            >
+              <RefreshCw
+                size={15}
+                className={configHook.reloading ? 'animate-spin' : ''}
+              />
+              리로드
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 탭 */}
-      <div className="mb-4 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
-        <div className="inline-flex gap-1 bg-gray-900 p-1 rounded-lg">
-          <button
-            onClick={() => setTab('proxy')}
-            className={`whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition ${
-              tab === 'proxy'
-                ? 'bg-gray-700 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Globe size={14} className="inline mr-1.5" />
-            프록시 ({sitesHook.sites.length})
-          </button>
-          <button
-            onClick={() => setTab('ssl')}
-            className={`whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition ${
-              tab === 'ssl'
-                ? 'bg-gray-700 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Lock size={14} className="inline mr-1.5" />
-            SSL 인증서 ({certsHook.certs.length})
-          </button>
-          <button
-            onClick={() => setTab('dns')}
-            className={`whitespace-nowrap px-3 sm:px-4 py-2 rounded-md text-sm font-medium transition ${
-              tab === 'dns'
-                ? 'bg-gray-700 text-white'
-                : 'text-gray-400 hover:text-white'
-            }`}
-          >
-            <Wifi size={14} className="inline mr-1.5" />
-            DNS 관리
-          </button>
-        </div>
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-gray-900 p-1 sm:inline-grid">
+        {tabs.map(({ id, label, icon: Icon }) => {
+          const count =
+            id === 'proxy'
+              ? sitesHook.loading || sitesHook.loadError
+                ? null
+                : sitesHook.sites.length
+              : id === 'ssl'
+                ? certificates.data?.length
+                : null;
+          return (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-1 rounded-md px-1 text-xs font-medium sm:px-3 sm:text-sm ${tab === id ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-white'}`}
+            >
+              <Icon size={15} className="hidden sm:block" />
+              {label}
+              {count != null && (
+                <span className="hidden tabular-nums sm:inline">({count})</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {/* 설정 테스트 결과 출력 */}
       {configHook.testOutput && (
         <div
           className={`mb-4 p-3 rounded-lg border text-sm font-mono whitespace-pre-wrap break-words ${
@@ -155,16 +158,17 @@ export function NginxDashboard() {
             </span>
             <button
               onClick={() => configHook.setTestOutput(null)}
-              className="ml-auto text-gray-500 hover:text-gray-300"
+              aria-label="테스트 결과 닫기"
+              title="닫기"
+              className="ml-auto grid size-11 place-items-center text-gray-400 hover:text-gray-300"
             >
-              ✕
+              <X size={16} />
             </button>
           </div>
           {configHook.testOutput.output}
         </div>
       )}
 
-      {/* ===== 프록시 탭 ===== */}
       {tab === 'proxy' && (
         <>
           {sitesHook.loadError && (
@@ -176,6 +180,7 @@ export function NginxDashboard() {
             </p>
           )}
           <SiteList
+            canWrite={canWrite}
             sites={sitesHook.sites}
             loading={sitesHook.loading}
             proxyDnsStatus={sitesHook.proxyDnsStatus}
@@ -191,24 +196,18 @@ export function NginxDashboard() {
         </>
       )}
 
-      {/* ===== SSL 탭 ===== */}
       {tab === 'ssl' && (
         <CertList
-          certs={certsHook.certs}
-          certsLoading={certsHook.certsLoading}
-          renewalStatus={certsHook.renewalStatus}
+          certificates={certificates}
+          renewal={renewal}
+          onReload={loadCerts}
+          canWrite={canWrite}
           issuing={certsHook.issuing}
-          showCertModal={certsHook.showCertModal}
-          certForm={certsHook.certForm}
-          setCertForm={certsHook.setCertForm}
-          setShowCertModal={certsHook.setShowCertModal}
           onRenewAll={certsHook.handleRenewAll}
           onOpenCertModal={certsHook.openCertModal}
-          onIssueCert={certsHook.handleIssueCert}
         />
       )}
 
-      {/* ===== DNS 탭 ===== */}
       {tab === 'dns' && (
         <DnsChecker
           dnsResults={dnsHook.dnsResults}
@@ -224,8 +223,7 @@ export function NginxDashboard() {
         />
       )}
 
-      {/* ===== 프록시 생성/수정 모달 ===== */}
-      {sitesHook.showModal && (
+      {canWrite && sitesHook.showModal && (
         <SiteFormModal
           editingName={sitesHook.editingName}
           form={sitesHook.form}
@@ -236,8 +234,7 @@ export function NginxDashboard() {
         />
       )}
 
-      {/* ===== SSL 발급 모달 (프록시 탭의 인증서 버튼에서 열림) ===== */}
-      {tab === 'proxy' && certsHook.showCertModal && (
+      {canWrite && certsHook.showCertModal && (
         <SslIssueModal
           certForm={certsHook.certForm}
           setCertForm={certsHook.setCertForm}

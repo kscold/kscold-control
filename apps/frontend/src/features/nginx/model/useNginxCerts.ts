@@ -1,14 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useModalStore } from '@/shared/model';
 import { nginxService } from '../api/nginx.service';
-import type { CertInfo, CertRenewalStatus } from '../model/nginx.types';
+import { usePollingResource } from '@/shared/model/usePollingResource';
+
+const loadCertificates = (signal: AbortSignal) =>
+  nginxService.listCerts(signal);
+const loadRenewal = (signal: AbortSignal) =>
+  nginxService.getRenewalStatus(signal);
 
 export function useNginxCerts() {
-  const [certs, setCerts] = useState<CertInfo[]>([]);
-  const [certsLoading, setCertsLoading] = useState(false);
-  const [renewalStatus, setRenewalStatus] = useState<CertRenewalStatus | null>(
-    null,
-  );
+  const certificates = usePollingResource(loadCertificates, null);
+  const renewal = usePollingResource(loadRenewal, null);
+  const { reload: reloadList } = certificates;
+  const { reload: reloadStatus } = renewal;
+  const loadCerts = useCallback(() => {
+    void reloadList();
+    void reloadStatus();
+  }, [reloadList, reloadStatus]);
   const [showCertModal, setShowCertModal] = useState(false);
   const [certForm, setCertForm] = useState({
     domain: '',
@@ -18,22 +26,6 @@ export function useNginxCerts() {
   const [issuing, setIssuing] = useState(false);
 
   const { showAlert } = useModalStore();
-
-  const loadCerts = async () => {
-    try {
-      setCertsLoading(true);
-      const [data, status] = await Promise.all([
-        nginxService.listCerts(),
-        nginxService.getRenewalStatus().catch(() => null),
-      ]);
-      setCerts(data);
-      if (status) setRenewalStatus(status);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setCertsLoading(false);
-    }
-  };
 
   const handleIssueCert = async () => {
     if (!certForm.domain || !certForm.email) {
@@ -50,7 +42,7 @@ export function useNginxCerts() {
       } else {
         showAlert(`인증서 발급 실패:\n${data.output}`);
       }
-    } catch (e: any) {
+    } catch (e) {
       showAlert(
         e instanceof Error ? e.message : '인증서 발급 중 오류가 발생했습니다.',
       );
@@ -86,9 +78,8 @@ export function useNginxCerts() {
   };
 
   return {
-    certs,
-    certsLoading,
-    renewalStatus,
+    certificates,
+    renewal,
     showCertModal,
     setShowCertModal,
     certForm,

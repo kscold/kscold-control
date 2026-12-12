@@ -13,6 +13,7 @@ import {
 import type { NginxSite, DnsCheckResult } from '../model/nginx.types';
 
 interface SiteListProps {
+  canWrite: boolean;
   sites: NginxSite[];
   loading: boolean;
   proxyDnsStatus: Record<string, DnsCheckResult>;
@@ -27,6 +28,7 @@ interface SiteListProps {
 }
 
 export function SiteList({
+  canWrite,
   sites,
   loading,
   proxyDnsStatus,
@@ -50,13 +52,15 @@ export function SiteList({
           <Wifi size={15} className={proxyDnsLoading ? 'animate-pulse' : ''} />
           {proxyDnsLoading ? 'DNS 확인 중...' : 'DNS 상태 확인'}
         </button>
-        <button
-          onClick={onOpenCreate}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-green-600 hover:bg-green-500 text-white rounded-lg transition"
-        >
-          <Plus size={15} />
-          사이트 추가
-        </button>
+        {canWrite && (
+          <button
+            onClick={onOpenCreate}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-green-600 hover:bg-green-500 text-white rounded-lg transition"
+          >
+            <Plus size={15} />
+            사이트 추가
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -122,38 +126,40 @@ export function SiteList({
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                {proxyDnsStatus[site.domain]?.allOk && site.ssl && (
+              {canWrite && (
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  {proxyDnsStatus[site.domain]?.allOk && site.ssl && (
+                    <button
+                      onClick={() => onOpenCertModal(site.domain)}
+                      className="p-1.5 rounded-lg text-green-400 hover:bg-green-950 transition"
+                      title="SSL 인증서 발급"
+                    >
+                      <Lock size={15} />
+                    </button>
+                  )}
                   <button
-                    onClick={() => onOpenCertModal(site.domain)}
-                    className="p-1.5 rounded-lg text-green-400 hover:bg-green-950 transition"
-                    title="SSL 인증서 발급"
+                    onClick={() => onToggle(site)}
+                    className={`p-1.5 rounded-lg transition ${site.enabled ? 'text-green-400 hover:bg-green-950' : 'text-gray-500 hover:bg-gray-800'}`}
+                    title={site.enabled ? '비활성화' : '활성화'}
                   >
-                    <Lock size={15} />
+                    <Power size={15} />
                   </button>
-                )}
-                <button
-                  onClick={() => onToggle(site)}
-                  className={`p-1.5 rounded-lg transition ${site.enabled ? 'text-green-400 hover:bg-green-950' : 'text-gray-500 hover:bg-gray-800'}`}
-                  title={site.enabled ? '비활성화' : '활성화'}
-                >
-                  <Power size={15} />
-                </button>
-                <button
-                  onClick={() => onOpenEdit(site)}
-                  className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-950 transition"
-                  title="수정"
-                >
-                  <Edit2 size={15} />
-                </button>
-                <button
-                  onClick={() => onDelete(site)}
-                  className="p-1.5 rounded-lg text-red-400 hover:bg-red-950 transition"
-                  title="삭제"
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
+                  <button
+                    onClick={() => onOpenEdit(site)}
+                    className="p-1.5 rounded-lg text-blue-400 hover:bg-blue-950 transition"
+                    title="수정"
+                  >
+                    <Edit2 size={15} />
+                  </button>
+                  <button
+                    onClick={() => onDelete(site)}
+                    className="p-1.5 rounded-lg text-red-400 hover:bg-red-950 transition"
+                    title="삭제"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

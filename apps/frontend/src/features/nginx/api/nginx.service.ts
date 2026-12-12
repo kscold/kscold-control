@@ -115,11 +115,28 @@ export class NginxApiService extends BaseApiService {
     }
   }
 
-  async listCerts(): Promise<CertInfo[]> {
+  async listCerts(signal?: AbortSignal): Promise<CertInfo[]> {
     try {
-      const { data } = await api.get<CertInfo[]>(`${this.basePath}/certs`);
+      const { data } = await api.get<CertInfo[]>(`${this.basePath}/certs`, {
+        signal,
+      });
+      if (
+        !Array.isArray(data) ||
+        data.some(
+          (cert) =>
+            !cert ||
+            typeof cert.domain !== 'string' ||
+            !cert.domain.trim() ||
+            typeof cert.exists !== 'boolean' ||
+            (cert.issuer != null && typeof cert.issuer !== 'string') ||
+            (cert.validTo != null && typeof cert.validTo !== 'string'),
+        )
+      ) {
+        throw new Error('인증서 목록 형식이 올바르지 않습니다.');
+      }
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'listCerts', error);
       this.handleError(error, '인증서 목록을 불러오는데 실패했습니다.');
     }
@@ -154,13 +171,23 @@ export class NginxApiService extends BaseApiService {
     }
   }
 
-  async getRenewalStatus(): Promise<CertRenewalStatus> {
+  async getRenewalStatus(signal?: AbortSignal): Promise<CertRenewalStatus> {
     try {
       const { data } = await api.get<CertRenewalStatus>(
         `${this.basePath}/certs/renewal-status`,
+        { signal },
       );
+      if (
+        !data ||
+        typeof data.message !== 'string' ||
+        (data.lastRunAt !== null && typeof data.lastRunAt !== 'string') ||
+        (data.success !== null && typeof data.success !== 'boolean')
+      ) {
+        throw new Error('인증서 갱신 상태 형식이 올바르지 않습니다.');
+      }
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'getRenewalStatus', error);
       this.handleError(error, '자동 갱신 상태를 불러오는데 실패했습니다.');
     }
