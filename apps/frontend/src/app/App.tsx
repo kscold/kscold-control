@@ -5,6 +5,7 @@ import { DockerDashboardSkeleton } from '@/features/docker';
 import { TopologySkeleton } from '@/features/topology';
 import { PERMISSIONS } from '@/shared/config/permissions';
 import { ROLES } from '@/shared/config/roles';
+import { homeRoute } from '@/shared/lib/home-route';
 import { useAuthStore } from '@/shared/model/auth.store';
 import { Modal } from '@/shared/ui/Modal';
 import { SkeletonBlock } from '@/shared/ui/SkeletonBlock';
@@ -159,33 +160,14 @@ function PermissionRoute({
 function HomeRoute() {
   const user = useAuthStore((state) => state.user);
   if (!user) return <AuthPageLoader />;
-  if (user.roles.includes(ROLES.PENDING_APPROVAL)) {
-    return <Navigate to="/pending" replace />;
-  }
-  if (user.permissions.includes(PERMISSIONS.DASHBOARD_READ)) {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<DashboardOverviewSkeleton />}>
-          <DashboardPage />
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
-
-  const firstAllowedRoute = [
-    [PERMISSIONS.SECRETS_READ, '/keys'],
-    [PERMISSIONS.TERMINAL_ACCESS, '/terminal'],
-    [PERMISSIONS.DOCKER_READ, '/docker'],
-    [PERMISSIONS.RBAC_MANAGE, '/rbac'],
-    [PERMISSIONS.REPOSITORY_READ, '/repository'],
-    [PERMISSIONS.SECURITY_READ, '/security'],
-    [PERMISSIONS.BACKUP_READ, '/backups'],
-  ].find(([permission]) => user.permissions.includes(permission));
-
-  return firstAllowedRoute ? (
-    <Navigate to={firstAllowedRoute[1]} replace />
-  ) : (
-    <Navigate to="/pending" replace />
+  const path = homeRoute(user);
+  if (path !== '/') return <Navigate to={path} replace />;
+  return (
+    <ErrorBoundary>
+      <Suspense fallback={<DashboardOverviewSkeleton />}>
+        <DashboardPage />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
