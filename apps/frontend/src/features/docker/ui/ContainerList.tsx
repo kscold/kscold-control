@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Layers, RotateCw } from 'lucide-react';
+import { Layers, RotateCw } from 'lucide-react';
 import { useModalStore, usePermissions } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
 import type { Container } from '@/entities/container';
@@ -8,6 +8,7 @@ import { ContainerCard } from './ContainerCard';
 
 interface ContainerListProps {
   containers: Container[];
+  complete?: boolean;
   onStart: (id: string) => void;
   onStop: (id: string) => void;
   onDelete: (container: Container) => void;
@@ -21,7 +22,9 @@ function groupByStack(containers: Container[]) {
   const groups = new Map<string, Container[]>();
   for (const container of containers) {
     const key = container.composeProject || STANDALONE;
-    groups.set(key, [...(groups.get(key) ?? []), container]);
+    const members = groups.get(key);
+    if (members) members.push(container);
+    else groups.set(key, [container]);
   }
   return [...groups.entries()].sort(([a], [b]) =>
     a === STANDALONE ? 1 : b === STANDALONE ? -1 : a.localeCompare(b),
@@ -33,6 +36,7 @@ function groupByStack(containers: Container[]) {
  */
 export function ContainerList({
   containers,
+  complete = true,
   onStart,
   onStop,
   onDelete,
@@ -42,17 +46,7 @@ export function ContainerList({
   const { showConfirm, showAlert } = useModalStore();
   const [busyStack, setBusyStack] = useState<string | null>(null);
 
-  if (containers.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center flex-1 text-gray-500 py-12">
-        <Activity size={48} className="mb-4" />
-        <p className="text-center px-4">
-          아직 컨테이너가 없습니다. Ubuntu를 생성하여 시작하세요!
-        </p>
-      </div>
-    );
-  }
-
+  if (!containers.length) return null;
   const groups = groupByStack(containers);
   const showHeaders = groups.length > 1 || groups[0][0] !== STANDALONE;
 
@@ -77,7 +71,7 @@ export function ContainerList({
     );
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 shrink-0 space-y-5">
       {groups.map(([stack, members]) => {
         const running = members.filter(
           (c) => c.liveStatus === 'running',
@@ -85,9 +79,9 @@ export function ContainerList({
         return (
           <section key={stack}>
             {showHeaders && (
-              <div className="mb-2 flex items-center gap-2">
+              <div className="mb-2 flex min-h-11 min-w-0 items-center gap-2">
                 <Layers size={16} className="shrink-0 text-gray-400" />
-                <h3 className="min-w-0 truncate text-sm font-semibold text-gray-200">
+                <h3 className="min-w-0 flex-1 text-sm font-semibold text-gray-200 [overflow-wrap:anywhere]">
                   {stack}
                 </h3>
                 <span
@@ -95,24 +89,27 @@ export function ContainerList({
                 >
                   {running}/{members.length} 실행 중
                 </span>
-                {stack !== STANDALONE &&
+                {complete &&
+                  stack !== STANDALONE &&
                   hasPermission(PERMISSIONS.DOCKER_UPDATE) && (
                     <button
                       type="button"
+                      aria-label={`${stack} 스택 재시작`}
+                      title="스택 재시작"
                       onClick={() => restartStack(stack, members.length)}
                       disabled={busyStack === stack}
-                      className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:text-white disabled:opacity-50"
+                      className="ml-auto inline-flex min-h-11 min-w-11 justify-center shrink-0 items-center gap-1 rounded-md border border-gray-700 px-2 py-1 text-xs text-gray-300 hover:text-white disabled:opacity-50"
                     >
                       <RotateCw
-                        size={12}
+                        size={15}
                         className={busyStack === stack ? 'animate-spin' : ''}
                       />
-                      스택 재시작
+                      <span className="hidden sm:inline">스택 재시작</span>
                     </button>
                   )}
               </div>
             )}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
               {members.map((container) => (
                 <ContainerCard
                   key={container.id}
