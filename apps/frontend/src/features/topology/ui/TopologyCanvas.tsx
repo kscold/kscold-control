@@ -5,11 +5,11 @@ import {
   MiniMap,
   ReactFlow,
   type Node,
+  type Edge,
+  type OnNodesChange,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { ContainerNode, HostNode, InternetNode, NginxNode } from './nodes';
-import type { TopologySnapshot } from '@/entities/container';
-import { useTopologyCanvasState } from '../model/useTopologyCanvasState';
 
 const nodeTypes = {
   host: HostNode,
@@ -19,13 +19,18 @@ const nodeTypes = {
 };
 
 interface TopologyCanvasProps {
-  snapshot: TopologySnapshot | null;
+  nodes: Node[];
+  edges: Edge[];
+  onNodesChange: OnNodesChange;
+  editable: boolean;
 }
 
-export function TopologyCanvas({ snapshot }: TopologyCanvasProps) {
-  const { nodes, edges, onNodesChange, onEdgesChange, onNodeDragStop } =
-    useTopologyCanvasState(snapshot);
-
+export function TopologyCanvas({
+  nodes,
+  edges,
+  onNodesChange,
+  editable,
+}: TopologyCanvasProps) {
   const miniMapNodeColor = (node: Node) => {
     switch (node.type) {
       case 'internet':
@@ -46,8 +51,10 @@ export function TopologyCanvas({ snapshot }: TopologyCanvasProps) {
       nodes={nodes}
       edges={edges}
       onNodesChange={onNodesChange}
-      onEdgesChange={onEdgesChange}
-      onNodeDragStop={onNodeDragStop}
+      nodesDraggable={editable}
+      nodesConnectable={false}
+      edgesFocusable={false}
+      deleteKeyCode={null}
       nodeTypes={nodeTypes}
       fitView
       fitViewOptions={{ padding: 0.16 }}
@@ -63,7 +70,10 @@ export function TopologyCanvas({ snapshot }: TopologyCanvasProps) {
         size={1}
         color="#1f2937"
       />
-      <Controls className="!rounded-xl !border-gray-700 !bg-gray-900 !shadow-lg [&>button]:!border-gray-700 [&>button]:!bg-gray-800 [&>button]:!text-gray-300 [&>button:hover]:!bg-gray-700" />
+      <Controls
+        showInteractive={false}
+        className="!rounded-xl !border-gray-700 !bg-gray-900 !shadow-lg [&>button]:!border-gray-700 [&>button]:!bg-gray-800 [&>button]:!text-gray-300 [&>button:hover]:!bg-gray-700"
+      />
       <MiniMap
         nodeColor={miniMapNodeColor}
         maskColor="rgba(0,0,0,0.7)"
