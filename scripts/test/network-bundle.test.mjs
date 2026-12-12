@@ -126,13 +126,12 @@ test(
       });
     };
     await screenshot('network-desktop.png');
+    await expect(page.locator('aside')).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect
-      .poll(async () => {
-        const box = await page.locator('aside').boundingBox();
-        return box.x + box.width <= 1;
-      })
-      .toBe(true);
+    await expect(page.locator('aside')).toBeHidden();
+    const tabs = page.getByRole('navigation', { name: '주요 화면' });
+    await expect(tabs).toBeVisible();
+    await expect(tabs).toBeInViewport();
     await expect(page.getByTestId('network-dashboard')).toBeVisible();
     assert.equal(
       await page.evaluate(
