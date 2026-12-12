@@ -18,14 +18,21 @@ export function DiskUsageCard({
 
   const { disk } = systemInfo;
   const { docker, applications, other, dockerUsage } = disk.breakdown;
+  const { collectionState, storagePath } = dockerUsage;
+  const showBreakdown = collectionState === 'fresh' || storagePath !== null;
+  const usedSegments = showBreakdown
+    ? [
+        {
+          label: storagePath ? '저장 경로 기준 Docker' : '엔진 기준 Docker',
+          value: docker,
+          colorClassName: 'bg-cyan-500',
+        },
+        { label: '앱', value: applications, colorClassName: 'bg-rose-500' },
+        { label: '기타', value: other, colorClassName: 'bg-orange-400' },
+      ]
+    : [{ label: '사용 공간', value: disk.used, colorClassName: 'bg-cyan-500' }];
   const segments = [
-    {
-      label: '저장 경로 기준 Docker',
-      value: docker,
-      colorClassName: 'bg-cyan-500',
-    },
-    { label: '앱', value: applications, colorClassName: 'bg-rose-500' },
-    { label: '기타', value: other, colorClassName: 'bg-orange-400' },
+    ...usedSegments,
     {
       label: '여유 공간 (Free)',
       value: disk.available,
@@ -81,20 +88,28 @@ export function DiskUsageCard({
           </div>
         ))}
       </dl>
-      <dl className="grid grid-cols-2 gap-2 border-t border-gray-800 pt-3 text-xs text-gray-400">
-        <div>
-          <dt>엔진 내부 Docker</dt>
-          <dd className="mt-1 text-sm tabular-nums text-gray-100">
-            {formatBytes(dockerUsage.total)}
-          </dd>
-        </div>
-        <div>
-          <dt>재확보 가능</dt>
-          <dd className="mt-1 text-sm tabular-nums text-amber-300">
-            {formatBytes(dockerUsage.reclaimable)}
-          </dd>
-        </div>
-      </dl>
+      {collectionState === 'unavailable' ? (
+        <p className="border-t border-gray-800 pt-3 text-sm text-amber-200">
+          Docker 엔진 사용량 미수집
+        </p>
+      ) : (
+        <dl className="grid grid-cols-2 gap-2 border-t border-gray-800 pt-3 text-xs text-gray-400">
+          <div>
+            <dt>
+              엔진 내부 Docker{collectionState === 'stale' && ' · 이전 값'}
+            </dt>
+            <dd className="mt-1 text-sm tabular-nums text-gray-100">
+              {formatBytes(dockerUsage.total)}
+            </dd>
+          </div>
+          <div>
+            <dt>재확보 가능</dt>
+            <dd className="mt-1 text-sm tabular-nums text-amber-300">
+              {formatBytes(dockerUsage.reclaimable)}
+            </dd>
+          </div>
+        </dl>
+      )}
     </section>
   );
 }

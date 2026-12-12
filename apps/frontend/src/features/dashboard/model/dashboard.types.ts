@@ -17,7 +17,7 @@ export interface DockerStorageUsage {
   storagePath: string | null;
   storagePathSize: number;
   lastCollectedAt: number | null;
-  collectionState: 'fresh' | 'stale';
+  collectionState: 'fresh' | 'stale' | 'unavailable';
   warning: string | null;
   images: DockerStorageMetric;
   containers: DockerStorageMetric;

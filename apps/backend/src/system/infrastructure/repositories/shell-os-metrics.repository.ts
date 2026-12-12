@@ -9,12 +9,14 @@ import { promisify } from 'util';
 import type { IOsMetricsRepository } from '../../domain/repositories/os-metrics.repository.interface';
 import type {
   CpuStats,
-  DiskBreakdown,
-  DiskInfo,
+  SystemInfo,
   DockerStorageUsage,
   MemoryStats,
 } from '../../domain/types/system-info.type';
-import { parseDockerSystemDfOutput } from '../../../common/utils/docker-disk-usage.util';
+import {
+  parseDockerSystemDfOutput,
+  unavailableDockerUsage,
+} from '../../../common/utils/docker-disk-usage.util';
 import { resolveDockerHost } from '../../../common/utils/docker-host.util';
 
 const execAsync = promisify(exec);
@@ -34,7 +36,7 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
     timestamp: number;
   } | null = null;
   private diskCache: {
-    data: { diskInfo: DiskInfo; diskBreakdown: DiskBreakdown };
+    data: SystemInfo['disk'];
     timestamp: number;
   } | null = null;
   // 사용률은 두 시점의 차이로만 알 수 있다. 처음 부를 때 비교할 값이 없어 늘 0% 가 나오지 않도록 만들 때 한 번 재 둔다.
@@ -50,8 +52,7 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
     return cached.memory;
   }
 
-  private diskRefresh: Promise<DiskInfo & { breakdown: DiskBreakdown }> | null =
-    null;
+  private diskRefresh: Promise<SystemInfo['disk']> | null = null;
 
   private diskTimer: NodeJS.Timeout | null = null;
 
@@ -76,130 +77,114 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
    * docker system df 는 몇 초씩 걸린다. 지난 값이 있으면 바로 돌려주고,
    * 오래됐으면 뒤에서 한 번만 다시 잰다. 처음 한 번만 기다린다.
    */
-  async getDiskInfo(): Promise<DiskInfo & { breakdown: DiskBreakdown }> {
+  async getDiskInfo(): Promise<SystemInfo['disk']> {
     const cache = this.diskCache;
-    const stale = !cache || Date.now() - cache.timestamp >= this.DISK_CACHE_TTL;
-    if (stale && !this.diskRefresh) {
+    if (cache && Date.now() - cache.timestamp < this.DISK_CACHE_TTL) {
+      return cache.data;
+    }
+    if (!this.diskRefresh) {
       this.diskRefresh = this.collectDiskInfo().finally(() => {
         this.diskRefresh = null;
       });
     }
-    if (!cache) return this.diskRefresh!;
-    return this.fromDiskCache(cache);
+    if (!cache) return this.diskRefresh;
+    // 측정이 진행 중이면 지난 값을 즉시 주되, 세 번 넘게 못 잰 값만 오래됐다고 알린다.
+    return Date.now() - cache.timestamp >= this.DISK_STALE_AFTER
+      ? this.staleDisk(cache.data)
+      : cache.data;
   }
 
-  private fromDiskCache(
-    cached: NonNullable<typeof this.diskCache>,
-  ): DiskInfo & { breakdown: DiskBreakdown } {
-    const { diskInfo, diskBreakdown } = cached.data;
-    // 1분마다 다시 재므로, 세 번 넘게 못 잰 값일 때만 '지난 값'이라고 알린다.
-    const stale = Date.now() - cached.timestamp >= this.DISK_STALE_AFTER;
+  private staleDisk(disk: SystemInfo['disk']): SystemInfo['disk'] {
+    const { dockerUsage } = disk.breakdown;
+    if (dockerUsage.collectionState !== 'fresh') return disk;
     return {
-      ...diskInfo,
+      ...disk,
       breakdown: {
-        ...diskBreakdown,
+        ...disk.breakdown,
         dockerUsage: {
-          ...diskBreakdown.dockerUsage,
-          lastCollectedAt: cached.timestamp,
-          collectionState: stale ? 'stale' : 'fresh',
-          warning: stale ? '최근 수집값을 유지하고 있습니다.' : null,
+          ...dockerUsage,
+          collectionState: 'stale',
+          warning: '최근 수집값을 유지하고 있습니다.',
         },
       },
     };
   }
 
-  private async collectDiskInfo(): Promise<
-    DiskInfo & { breakdown: DiskBreakdown }
-  > {
+  private async collectDiskInfo(): Promise<SystemInfo['disk']> {
     const now = Date.now();
-
-    let diskInfo: DiskInfo = {
-      total: 0,
-      used: 0,
-      available: 0,
-      usedPercent: 0,
-    };
-    let diskBreakdown: DiskBreakdown = {
-      docker: 0,
-      applications: 0,
-      other: 0,
-      dockerUsage: this.createEmptyDockerUsage(),
-    };
-
     try {
       const home = os.homedir();
-      const dockerUsagePromise = this.getDockerStorageUsage(home);
-
-      // df 대신 statfs 로 읽어 윈도우(시스템 드라이브)·리눅스·macOS 에서 같은 값을 쓴다.
-      // /Applications 크기는 macOS 에만 있는 개념이라 그때만 잰다.
       const rootPath = os.platform() === 'win32' ? path.parse(home).root : '/';
-      const [rootStats, appsBytes, dockerUsage] = await Promise.all([
+      const [rootStats, applications, current] = await Promise.all([
         statfs(rootPath),
         os.platform() === 'darwin'
           ? this.measureDirectorySize('/Applications')
           : Promise.resolve(0),
-        dockerUsagePromise,
+        this.getDockerStorageUsage(home),
       ]);
-
-      {
-        const total = rootStats.blocks * rootStats.bsize;
-        const available = rootStats.bavail * rootStats.bsize;
-        const realUsed = total - available;
-
-        diskInfo = {
-          total,
-          used: realUsed,
-          available,
-          usedPercent: total > 0 ? (realUsed / total) * 100 : 0,
-        };
-
-        const dockerBytes = Math.min(
-          dockerUsage.storagePathSize || dockerUsage.total,
-          Math.max(0, diskInfo.used - appsBytes),
-        );
-
-        diskBreakdown = {
-          docker: dockerBytes,
-          applications: appsBytes,
-          other: Math.max(0, diskInfo.used - dockerBytes - appsBytes),
+      const total = rootStats.blocks * rootStats.bsize;
+      if (total <= 0) throw new Error('디스크 총 용량을 확인하지 못했습니다.');
+      const available = rootStats.bavail * rootStats.bsize;
+      const used = total - available;
+      const dockerUsage = this.resolveDockerUsage(current, now);
+      const docker = Math.min(
+        dockerUsage.storagePathSize || dockerUsage.total,
+        Math.max(0, used - applications),
+      );
+      const data: SystemInfo['disk'] = {
+        total,
+        used,
+        available,
+        usedPercent: (used / total) * 100,
+        breakdown: {
+          docker,
+          applications,
+          other: Math.max(0, used - docker - applications),
           dockerUsage,
-        };
-      }
-
-      this.diskCache = { data: { diskInfo, diskBreakdown }, timestamp: now };
+        },
+      };
+      this.diskCache = { data, timestamp: now };
+      return data;
     } catch (error) {
       this.logger.error('Failed to get disk info:', error);
-
-      if (this.diskCache) {
-        const { diskInfo: cachedDiskInfo, diskBreakdown: cachedBreakdown } =
-          this.diskCache.data;
-
-        return {
-          ...cachedDiskInfo,
-          breakdown: {
-            ...cachedBreakdown,
-            dockerUsage: {
-              ...cachedBreakdown.dockerUsage,
-              lastCollectedAt: this.diskCache.timestamp,
-              collectionState: 'stale',
-              warning: '최근 수집값을 유지하고 있습니다.',
-            },
-          },
-        };
-      }
-    }
-
-    return {
-      ...diskInfo,
-      breakdown: {
-        ...diskBreakdown,
-        dockerUsage: {
-          ...diskBreakdown.dockerUsage,
-          lastCollectedAt: now,
-          collectionState: 'fresh',
-          warning: null,
+      if (this.diskCache) return this.staleDisk(this.diskCache.data);
+      return {
+        total: 0,
+        used: 0,
+        available: 0,
+        usedPercent: 0,
+        breakdown: {
+          docker: 0,
+          applications: 0,
+          other: 0,
+          dockerUsage: unavailableDockerUsage(),
         },
-      },
+      };
+    }
+  }
+
+  private resolveDockerUsage(
+    current: DockerStorageUsage,
+    now: number,
+  ): DockerStorageUsage {
+    if (current.collectionState === 'fresh') {
+      return { ...current, lastCollectedAt: now };
+    }
+    const previous = this.diskCache?.data.breakdown.dockerUsage;
+    // 엔진 사용량과 호스트의 저장 경로 크기는 따로 측정되므로 경로는 이번 값을 쓴다.
+    const storage = {
+      storageLabel: current.storageLabel,
+      storagePath: current.storagePath,
+      storagePathSize: current.storagePathSize,
+    };
+    if (!previous || previous.lastCollectedAt === null) {
+      return { ...unavailableDockerUsage(), ...storage };
+    }
+    return {
+      ...previous,
+      ...storage,
+      collectionState: 'stale',
+      warning: 'Docker 엔진 사용량을 갱신하지 못해 마지막 수집값을 표시합니다.',
     };
   }
 
@@ -300,27 +285,10 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
     }
   }
 
-  private createEmptyDockerUsage(): DockerStorageUsage {
-    return {
-      total: 0,
-      reclaimable: 0,
-      storageLabel: 'Docker',
-      storagePath: null,
-      storagePathSize: 0,
-      lastCollectedAt: null,
-      collectionState: 'fresh',
-      warning: null,
-      images: { size: 0, reclaimable: 0, active: 0, totalCount: 0 },
-      containers: { size: 0, reclaimable: 0, active: 0, totalCount: 0 },
-      volumes: { size: 0, reclaimable: 0, active: 0, totalCount: 0 },
-      buildCache: { size: 0, reclaimable: 0, active: 0, totalCount: 0 },
-    };
-  }
-
   private async getDockerStorageUsage(
     home: string,
   ): Promise<DockerStorageUsage> {
-    const dockerUsage = this.createEmptyDockerUsage();
+    let dockerUsage: DockerStorageUsage;
     const dockerHost = resolveDockerHost();
 
     try {
@@ -333,8 +301,9 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
           timeout: this.COMMAND_TIMEOUT,
         },
       );
-      Object.assign(dockerUsage, parseDockerSystemDfOutput(stdout));
+      dockerUsage = parseDockerSystemDfOutput(stdout);
     } catch (error) {
+      dockerUsage = unavailableDockerUsage();
       this.logger.warn(
         `Failed to read docker system df: ${error instanceof Error ? error.message : String(error)}`,
       );
