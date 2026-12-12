@@ -219,7 +219,6 @@ export function NginxDashboard() {
           singleDnsLoading={dnsHook.singleDnsLoading}
           onLoadDnsAll={dnsHook.loadDnsAll}
           onSingleDnsCheck={dnsHook.handleSingleDnsCheck}
-          copyToClipboard={dnsHook.copyToClipboard}
         />
       )}
 
