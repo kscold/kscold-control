@@ -568,7 +568,7 @@ Please read the **[Contributing guide](CONTRIBUTING.md)** before you start.
 4. Push and open a Pull Request against `main` — the PR template fills in automatically
 
 `main` 대상 PR과 병합 결과는 GitHub Actions에서 자동으로 검사합니다.
-PR 제출 전 `pnpm lint`, `pnpm test:backend`, `pnpm test:frontend`, `pnpm build`를 로컬에서 실행하고 결과를 기록하세요.
+PR 제출 전 `pnpm lint`, `pnpm -r typecheck`, `pnpm test:backend`, `pnpm test:frontend`, `pnpm build`를 로컬에서 실행하고 결과를 기록하세요.
 
 휴대폰·태블릿·데스크톱 화면은 실제 계정 없이 예제 데이터로 검증합니다.
 처음에는 `pnpm exec playwright install chromium`으로 브라우저를 설치하세요.
