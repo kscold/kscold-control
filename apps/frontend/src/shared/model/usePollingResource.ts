@@ -9,7 +9,7 @@ export function usePollingResource<T>(
   const [data, setData] = useState<T | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
 
   const reload = useCallback(async () => {
     active.current?.abort();
@@ -21,9 +21,9 @@ export function usePollingResource<T>(
       if (request.signal.aborted) return;
       setData(next);
       setUpdatedAt(Date.now());
-      setFailed(false);
-    } catch {
-      if (!request.signal.aborted) setFailed(true);
+      setFailure(null);
+    } catch (error) {
+      if (!request.signal.aborted) setFailure({ error });
     } finally {
       if (!request.signal.aborted) {
         active.current = null;
@@ -33,23 +33,34 @@ export function usePollingResource<T>(
   }, [load]);
 
   useEffect(() => {
+    void reload();
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [reload, refreshVersion]);
+
+  useEffect(() => {
+    if (intervalMs === null) return;
     // 느린 회선에서 자동 갱신이 진행 중인 조회를 계속 취소하지 않게 한다.
     const poll = () => {
       if (document.visibilityState === 'visible' && !active.current)
         void reload();
     };
-    void reload();
-    const timer =
-      intervalMs === null ? undefined : window.setInterval(poll, intervalMs);
-    if (intervalMs !== null)
-      document.addEventListener('visibilitychange', poll);
+    const timer = window.setInterval(poll, intervalMs);
+    document.addEventListener('visibilitychange', poll);
     return () => {
-      active.current?.abort();
-      active.current = null;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', poll);
     };
-  }, [intervalMs, reload, refreshVersion]);
+  }, [intervalMs, reload]);
 
-  return { data, loading, failed, updatedAt, reload };
+  return {
+    data,
+    loading,
+    failed: failure !== null,
+    error: failure?.error,
+    updatedAt,
+    reload,
+  };
 }

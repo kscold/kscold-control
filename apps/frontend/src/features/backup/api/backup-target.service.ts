@@ -13,13 +13,15 @@ import type {
 export class BackupTargetService extends BaseApiService {
   private readonly basePath = '/backups';
 
-  async getOverview(): Promise<BackupOverview> {
+  async getOverview(signal?: AbortSignal): Promise<BackupOverview> {
     try {
       const { data } = await api.get<BackupOverview>(
         `${this.basePath}/targets`,
+        { signal },
       );
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('BackupTargetService', 'getOverview', error);
       this.handleError(error, '백업 현황 조회 실패');
     }
@@ -79,14 +81,18 @@ export class BackupTargetService extends BaseApiService {
     }
   }
 
-  async listRuns(params: ListBackupRunsParams = {}): Promise<BackupRun[]> {
+  async listRuns(
+    params: ListBackupRunsParams = {},
+    signal?: AbortSignal,
+  ): Promise<BackupRun[]> {
     try {
       const { data } = await api.get<{ items: BackupRun[] }>(
         `${this.basePath}/runs`,
-        { params },
+        { params, signal },
       );
       return data.items;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('BackupTargetService', 'listRuns', error);
       this.handleError(error, '백업 실행 이력 조회 실패');
     }

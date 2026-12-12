@@ -1,6 +1,7 @@
 import type {
   BackupRun,
   BackupRunStatus,
+  BackupTargetStatus,
   BackupTrigger,
 } from '../model/backup.types';
 
@@ -8,6 +9,29 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+export function createBackupDateFormatter(timeZone: string) {
+  const formatter = new Intl.DateTimeFormat('ko-KR', {
+    timeZone,
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  return (value: string | number) => {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+      ? formatter.format(date)
+      : '시각 미확인';
+  };
+}
+
+export function backupState(target: BackupTargetStatus) {
+  if (target.running) return 'running';
+  if (target.lastRun?.status === 'running') return 'unknown';
+  return target.lastRun?.status ?? 'pending';
+}
 
 /** 실행에 걸린 시간을 "4초", "1분 12초" 처럼 보여준다. 아직 끝나지 않았으면 빈 문자열 */
 export function formatRunDuration(
@@ -44,10 +68,15 @@ export function getTriggerLabel(trigger: BackupTrigger): string {
   return trigger === 'schedule' ? '예약' : '수동';
 }
 
+type RunDisplayStatus = BackupRunStatus | 'unknown';
 const STATUS_PRESENTATION: Record<
-  BackupRunStatus,
+  RunDisplayStatus,
   { label: string; className: string }
 > = {
+  unknown: {
+    label: '결과 미확인',
+    className: 'border-amber-500/30 bg-amber-500/10 text-amber-200',
+  },
   running: {
     label: '실행 중',
     className: 'border-sky-500/30 bg-sky-500/10 text-sky-200',
@@ -62,7 +91,7 @@ const STATUS_PRESENTATION: Record<
   },
 };
 
-export function getRunStatusPresentation(status: BackupRunStatus) {
+export function getRunStatusPresentation(status: RunDisplayStatus) {
   return STATUS_PRESENTATION[status];
 }
 

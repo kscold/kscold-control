@@ -29,8 +29,9 @@ describe('BackupTargetService', () => {
     const overview = { timeZone: 'Asia/Seoul', items: [] };
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: overview });
 
-    await expect(service.getOverview()).resolves.toEqual(overview);
-    expect(get).toHaveBeenCalledWith('/backups/targets');
+    const { signal } = new AbortController();
+    await expect(service.getOverview(signal)).resolves.toEqual(overview);
+    expect(get).toHaveBeenCalledWith('/backups/targets', { signal });
   });
 
   it('대상을 등록·수정·삭제한다', async () => {
@@ -64,11 +65,13 @@ describe('BackupTargetService', () => {
       .spyOn(api, 'get')
       .mockResolvedValue({ data: { items: [{ id: 'run-1' }] } });
 
+    const { signal } = new AbortController();
     await expect(
-      service.listRuns({ targetId: 'target-1', limit: 5 }),
+      service.listRuns({ targetId: 'target-1', limit: 5 }, signal),
     ).resolves.toEqual([{ id: 'run-1' }]);
     expect(get).toHaveBeenCalledWith('/backups/runs', {
       params: { targetId: 'target-1', limit: 5 },
+      signal,
     });
   });
 
