@@ -35,12 +35,14 @@ export function NginxDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const sitesHook = useNginxSites();
-  const siteCount = sitesHook.sites.failed
-    ? null
-    : sitesHook.sites.data?.length;
   const configHook = useNginxConfig();
   const certsHook = useNginxCerts();
   const { certificates, renewal, loadCerts } = certsHook;
+  const counts = {
+    proxy: sitesHook.sites.failed ? null : sitesHook.sites.data?.length,
+    ssl: certificates.failed ? null : certificates.data?.length,
+    dns: null,
+  };
   const [dnsDomain, setDnsDomain] = useState('');
 
   useEffect(() => {
@@ -107,12 +109,7 @@ export function NginxDashboard() {
 
       <div className="mb-4 grid grid-cols-3 gap-1 rounded-lg bg-gray-900 p-1 sm:inline-grid">
         {tabs.map(({ id, label, icon: Icon }) => {
-          const count =
-            id === 'proxy'
-              ? siteCount
-              : id === 'ssl'
-                ? certificates.data?.length
-                : null;
+          const count = counts[id];
           return (
             <button
               type="button"

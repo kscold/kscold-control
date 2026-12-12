@@ -171,6 +171,36 @@ test('목록 응답이 깨졌을 때 정상 목록을 보존하고 잘못된 갱
   expect(writes).toEqual([]);
 });
 
+test('인증서 목록 조회에 실패하면 지난 개수와 재발급 동작을 구분한다', async ({
+  page,
+}) => {
+  await preview(page, ['system:read', 'system:write']);
+  await page.route(listPath, readOnly(certificates));
+  await page.route(statusPath, readOnly(status));
+  const writes = await openCerts(page);
+  const tab = page.getByRole('button', { name: /^SSL 인증서/ });
+  const action = page.getByRole('button', { name: domain + ' 재발급' });
+  const refresh = page.getByRole('button', { name: '인증서 새로고침' });
+  await expect(action).toBeEnabled();
+  await expect(tab).toContainText('(5)');
+  const search = page.getByRole('searchbox', { name: '인증서 검색' });
+  await search.fill('internal-dashboard');
+  await page.route(listPath, (route) =>
+    route.fulfill({ status: 503, json: {} }),
+  );
+  await refresh.click();
+  await expect(page.getByRole('alert')).toContainText('이전 결과');
+  await expect(action).toBeDisabled({ timeout: 2000 });
+  await expect(tab).not.toContainText('(5)');
+  await expect(page.getByText('1 / 5')).toHaveCount(0);
+  await page.route(listPath, readOnly(certificates));
+  await refresh.click();
+  await expect(action).toBeEnabled();
+  await expect(search).toHaveValue('internal-dashboard');
+  await expect(page.getByText('1 / 5')).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
 test('관리자가 재발급 대상 확인 후 취소하면 발급 요청이 없다', async ({
   page,
 }) => {
