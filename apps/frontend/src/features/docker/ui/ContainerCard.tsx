@@ -13,8 +13,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModalStore, usePermissions } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
-import { containerState, states } from '../lib/container-list';
-import type { Container } from '@/entities/container';
+import {
+  containerState,
+  containerStateLabel,
+  type Container,
+} from '@/entities/container';
 import { backupService } from '../api/mongodb-backup.service';
 import { ContainerLogsDialog } from './ContainerLogsDialog';
 import { containerOpsService } from '../api/container-ops.service';
@@ -102,7 +105,7 @@ export function ContainerCard({
   };
 
   const state = containerState(container.liveStatus);
-  const label = states.find(([key]) => key === state)?.[1];
+  const label = containerStateLabel(state);
   const running = state === 'running';
   const canStart = canUpdate && (state === 'created' || state === 'stopped');
   const canStop = canUpdate && running;

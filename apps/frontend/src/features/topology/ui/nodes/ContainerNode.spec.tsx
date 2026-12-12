@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import type { NodeProps } from '@xyflow/react';
 import type { ContainerNodeData } from '@/entities/container';
 import { ContainerNode } from './ContainerNode';
 
@@ -15,37 +14,34 @@ describe('ContainerNode', () => {
   it('도메인과 웹 게이트웨이 정보를 함께 렌더링한다', () => {
     render(
       <ContainerNode
-        {...({
-          id: 'node-1',
-          data: {
-            label: 'ubuntu-projectdelta',
-            image: 'example/ubuntu-projectdelta:latest',
-            status: 'running',
-            ports: { '3002': 3003, '8082': 8084 },
-            domains: ['projectdelta.example.com'],
-            gateway: {
-              mode: 'host-nginx',
-              label: '공용 kscold-nginx 프록시',
-              details: [
-                '실제 웹 도메인은 공용 kscold-nginx가 앞단에서 종료합니다.',
-                '이 Ubuntu 컨테이너 안에는 별도 Nginx가 없고, 앱 포트만 직접 노출됩니다.',
-              ],
-            },
-            meta: {
-              label: 'ProjectDelta',
-              type: 'app',
-              color: 'border-emerald-500',
-              shadowColor: 'shadow-emerald-500/20',
-              headerBg: 'bg-emerald-950',
-              stacks: [],
-              knownServices: [],
-            },
-            processes: {
-              pm2: [],
-              services: [{ name: 'MongoDB', port: 27017, icon: 'mongo' }],
-            },
+        data={{
+          label: 'ubuntu-projectdelta',
+          image: 'example/ubuntu-projectdelta:latest',
+          status: 'running',
+          ports: { '3002': 3003, '8082': 8084 },
+          domains: ['projectdelta.example.com'],
+          gateway: {
+            mode: 'host-nginx',
+            label: '공용 kscold-nginx 프록시',
+            details: [
+              '실제 웹 도메인은 공용 kscold-nginx가 앞단에서 종료합니다.',
+              '이 Ubuntu 컨테이너 안에는 별도 Nginx가 없고, 앱 포트만 직접 노출됩니다.',
+            ],
           },
-        } as any)}
+          meta: {
+            label: 'ProjectDelta',
+            type: 'app',
+            color: 'border-emerald-500',
+            shadowColor: 'shadow-emerald-500/20',
+            headerBg: 'bg-emerald-950',
+            stacks: [],
+            knownServices: [],
+          },
+          processes: {
+            pm2: [],
+            services: [{ name: 'MongoDB', port: 27017, icon: 'mongo' }],
+          },
+        }}
       />,
     );
 
@@ -62,11 +58,14 @@ describe('ContainerNode', () => {
     processes: ContainerNodeData['processes'],
     label = 'ubuntu-blog',
     alias = 'Blog',
+    status = 'running',
+    isLocal = false,
   ) {
     const data: ContainerNodeData = {
       label,
       image: 'example/blog:date',
-      status: 'running',
+      status,
+      isLocal,
       ports: {},
       meta: {
         label: alias,
@@ -79,10 +78,34 @@ describe('ContainerNode', () => {
       },
       processes,
     };
-    render(
-      <ContainerNode {...({ id: 'node-1', data } as unknown as NodeProps)} />,
-    );
+    render(<ContainerNode data={data} />);
   }
+
+  it('로컬 서비스를 실행 상태가 측정된 컨테이너로 표시하지 않는다', () => {
+    renderProcesses(
+      { pm2: [], services: [] },
+      'admin',
+      '관리',
+      'running',
+      true,
+    );
+    expect(screen.getByText('로컬 서비스')).toBeInTheDocument();
+    expect(screen.queryByText('실행 중')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['running', '실행 중'],
+    ['exited', '중지됨'],
+    ['paused', '일시 정지'],
+    ['restarting', '재시작 중'],
+    ['not-measured', '확인 불가'],
+    ['dead', '오류'],
+  ])('실제 상태 %s를 목록과 똑같이 표시한다', (status, label) => {
+    renderProcesses({ pm2: [], services: [] }, 'api', '주문', status);
+    expect(screen.getByText(label)).toBeVisible();
+    if (status !== 'exited')
+      expect(screen.queryByText(/중지됨|Stopped/)).not.toBeInTheDocument();
+  });
 
   it('Supervisor 프로그램의 상태와 PID 및 가동시간을 표시한다', () => {
     renderProcesses({
