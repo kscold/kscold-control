@@ -1,5 +1,5 @@
-import type { Container } from '@/entities/container';
-import { containerState, filterContainers } from './container-list';
+import { containerState, type Container } from '@/entities/container';
+import { filterContainers } from './container-list';
 
 const first: Container = {
   id: 'first',

@@ -1,17 +1,22 @@
 import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position } from '@xyflow/react';
 import { Cpu, Database } from 'lucide-react';
-import type {
-  ContainerNodeData,
-  Pm2Process,
-  SystemService,
+import {
+  containerState,
+  containerStateLabel,
+  type ContainerNodeData,
+  type Pm2Process,
+  type SystemService,
 } from '@/entities/container';
 import { processDot } from '../../lib/topology.utils';
 import { formatBytes, formatUptime } from '@/shared/lib';
 
-export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
-  const d = data as unknown as ContainerNodeData;
-  const isRunning = d.status === 'running';
+export const ContainerNode = memo(function ContainerNode({
+  data: d,
+}: {
+  data: ContainerNodeData;
+}) {
+  const state = d.isLocal ? null : containerState(d.status);
   const meta = d.meta;
   const processes = d.processes || { pm2: [], services: [] };
 
@@ -50,19 +55,30 @@ export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
           )}
         </div>
         <span
-          className={`flex-shrink-0 text-[9px] px-1.5 py-0.5 rounded font-medium ${
-            isRunning
-              ? 'bg-green-800 text-green-300'
-              : 'bg-gray-700 text-gray-400'
+          className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${
+            !state
+              ? 'bg-sky-950 text-sky-200'
+              : state === 'running'
+                ? 'bg-emerald-950 text-emerald-300'
+                : state === 'stopped'
+                  ? 'bg-gray-700 text-gray-200'
+                  : state === 'failed'
+                    ? 'bg-rose-950 text-rose-300'
+                    : 'bg-amber-950 text-amber-200'
           }`}
         >
-          {isRunning ? '● Running' : '○ Stopped'}
+          {state ? containerStateLabel(state) : '로컬 서비스'}
         </span>
       </div>
 
       {/* 이미지 */}
       <div className="px-3 pt-2 pb-1">
-        <p className="text-[9px] text-gray-500 font-mono truncate">{d.image}</p>
+        <p
+          className="truncate font-mono text-[10px] text-gray-400"
+          title={d.image}
+        >
+          {d.image}
+        </p>
       </div>
 
       {/* 기술 스택 배지 */}
@@ -89,7 +105,7 @@ export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
             {d.domains.map((domain) => (
               <span
                 key={domain}
-                className="text-[9px] bg-amber-950 text-amber-300 px-1.5 py-0.5 rounded font-medium"
+                className="min-w-0 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] font-medium text-amber-300 [overflow-wrap:anywhere]"
               >
                 {domain}
               </span>
@@ -101,14 +117,12 @@ export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
       {/* 포트 매핑 */}
       {d.ports && Object.keys(d.ports).length > 0 && (
         <div className="px-3 py-1.5 border-t border-gray-800">
-          <p className="text-[8px] text-gray-600 uppercase tracking-wider mb-1">
-            Ports
-          </p>
+          <p className="mb-1 text-[10px] uppercase text-gray-400">Ports</p>
           <div className="flex flex-wrap gap-1">
             {Object.entries(d.ports).map(([internal, external]) => (
               <span
                 key={internal}
-                className="text-[9px] bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded font-mono"
+                className="rounded bg-gray-800 px-1.5 py-0.5 font-mono text-[10px] text-gray-300"
               >
                 {String(external)}→{internal}
               </span>
@@ -119,7 +133,7 @@ export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
 
       {d.gateway && (
         <div className="px-3 py-1.5 border-t border-gray-800">
-          <p className="text-[8px] text-cyan-400 uppercase tracking-wider mb-1">
+          <p className="mb-1 text-[10px] uppercase text-cyan-400">
             Web Gateway
           </p>
           <div className="rounded-lg border border-cyan-900/70 bg-cyan-950/40 px-2 py-1.5">
@@ -224,13 +238,6 @@ export const ContainerNode = memo(function ContainerNode({ data }: NodeProps) {
               </span>
             </div>
           ))}
-        </div>
-      )}
-
-      {/* 중지 상태 */}
-      {!isRunning && (
-        <div className="px-3 py-2 border-t border-gray-800 text-center">
-          <p className="text-[9px] text-gray-600">컨테이너 중지됨</p>
         </div>
       )}
     </div>

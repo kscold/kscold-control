@@ -55,6 +55,7 @@ export interface UpnpMappingData {
 
 export interface ContainerNodeData {
   label: string;
+  isLocal?: boolean;
   image: string;
   status: string;
   ports: Record<string, unknown>;
