@@ -14,6 +14,7 @@ import {
 } from '../../domain/repositories/nginx-runtime.repository.interface';
 import type {
   NginxSite,
+  NginxSiteApplyResult,
   NginxSiteConfiguration,
 } from '../../domain/types/nginx-site.type';
 import { CreateNginxSiteDto } from '../dto';
@@ -35,7 +36,7 @@ export class NginxSiteService {
 
   async createSite(
     dto: CreateNginxSiteDto,
-  ): Promise<NginxSite & { testResult: { success: boolean; output: string } }> {
+  ): Promise<NginxSite & NginxSiteApplyResult> {
     const configuration = this.validateAndNormalizeInput(dto);
     // 기존 설정 존재 여부는 파일 쓰기 전에 확인해야 덮어쓰기를 막을 수 있음.
     const existing = this.configRepo.read(configuration.name);
@@ -44,41 +45,39 @@ export class NginxSiteService {
     }
 
     const site = this.configRepo.write(configuration.name, configuration);
-    const testResult = await this.autoTestAndReload();
-    return { ...site, testResult };
+    const applied = await this.autoTestAndReload();
+    return { ...site, ...applied };
   }
 
   async updateSite(
     name: string,
     dto: CreateNginxSiteDto,
-  ): Promise<NginxSite & { testResult: { success: boolean; output: string } }> {
+  ): Promise<NginxSite & NginxSiteApplyResult> {
     this.assertSafeSiteName(name);
     const site = this.configRepo.write(
       name,
       this.validateAndNormalizeInput(CreateNginxSiteDto.from({ ...dto, name })),
     );
-    const testResult = await this.autoTestAndReload();
-    return { ...site, testResult };
+    const applied = await this.autoTestAndReload();
+    return { ...site, ...applied };
   }
 
-  async deleteSite(name: string): Promise<{
-    success: boolean;
-    testResult: { success: boolean; output: string };
-  }> {
+  async deleteSite(
+    name: string,
+  ): Promise<{ success: boolean } & NginxSiteApplyResult> {
     this.assertSafeSiteName(name);
     this.configRepo.delete(name);
-    const testResult = await this.autoTestAndReload();
-    return { success: true, testResult };
+    const applied = await this.autoTestAndReload();
+    return { success: true, ...applied };
   }
 
-  async toggleSite(name: string): Promise<{
-    enabled: boolean;
-    testResult: { success: boolean; output: string };
-  }> {
+  async toggleSite(
+    name: string,
+  ): Promise<{ enabled: boolean } & NginxSiteApplyResult> {
     this.assertSafeSiteName(name);
     const result = this.configRepo.toggle(name);
-    const testResult = await this.autoTestAndReload();
-    return { ...result, testResult };
+    const applied = await this.autoTestAndReload();
+    return { ...result, ...applied };
   }
 
   async testConfig(): Promise<{ success: boolean; output: string }> {
@@ -89,15 +88,11 @@ export class NginxSiteService {
     return this.runtimeRepo.reload();
   }
 
-  private async autoTestAndReload(): Promise<{
-    success: boolean;
-    output: string;
-  }> {
+  private async autoTestAndReload(): Promise<NginxSiteApplyResult> {
     const testResult = await this.runtimeRepo.testConfig();
-    if (testResult.success) {
-      await this.runtimeRepo.reload();
-    }
-    return testResult;
+    if (!testResult.success) return { testResult, reloadSucceeded: null };
+    const reload = await this.runtimeRepo.reload();
+    return { testResult, reloadSucceeded: reload.success };
   }
 
   private validateAndNormalizeInput(
