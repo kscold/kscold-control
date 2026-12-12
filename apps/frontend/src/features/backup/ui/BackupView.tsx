@@ -1,10 +1,10 @@
+import { SearchField } from '@/shared/ui/SearchField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DatabaseBackup,
   Loader2,
   Plus,
   RefreshCw,
-  Search,
   History,
 } from 'lucide-react';
 import { PERMISSIONS } from '@/shared/config/permissions';
@@ -372,19 +372,12 @@ export function BackupView() {
           {items.length > 0 && (
             <>
               <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
-                <div className="flex min-w-0 items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 focus-within:border-emerald-400">
-                  <Search size={16} className="shrink-0 text-gray-400" />
-                  <input
-                    type="search"
-                    value={search}
-                    autoCapitalize="none"
-                    autoComplete="off"
-                    aria-label="백업 대상 검색"
-                    placeholder="대상 검색"
-                    onChange={(event) => setSearch(event.target.value)}
-                    className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-gray-400 sm:text-sm"
-                  />
-                </div>
+                <SearchField
+                  label="백업 대상 검색"
+                  placeholder="대상 검색"
+                  value={search}
+                  onChange={setSearch}
+                />
                 <select
                   aria-label="대상 상태"
                   value={state}

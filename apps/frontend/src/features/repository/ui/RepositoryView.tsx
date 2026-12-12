@@ -6,7 +6,7 @@ import { useProjects } from '../model/useProjects';
 import { ProjectCard } from './ProjectCard';
 import { CreateProjectModal } from './CreateProjectModal';
 import { ProjectBrowser } from './ProjectBrowser';
-import { RepositorySearch } from './RepositorySearch';
+import { SearchField } from '@/shared/ui/SearchField';
 import { RepositoryError } from './RepositoryError';
 
 export function RepositoryView() {
@@ -86,8 +86,9 @@ export function RepositoryView() {
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <div className="min-w-0 flex-1">
-              <RepositorySearch
+              <SearchField
                 label="프로젝트 검색"
+                clearLabel="프로젝트 검색 지우기"
                 value={query}
                 onChange={setQuery}
               />
