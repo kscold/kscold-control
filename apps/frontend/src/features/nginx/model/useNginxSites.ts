@@ -6,7 +6,6 @@ import type {
   NginxSite,
   NginxSiteApplyResult,
   CreateNginxSiteDto,
-  UpstreamOption,
   DnsCheckResult,
 } from '../model/nginx.types';
 import { emptyForm } from '../model/nginx.types';
@@ -34,24 +33,13 @@ export function useNginxSites() {
   const [showModal, setShowModal] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [form, setForm] = useState<CreateNginxSiteDto>(emptyForm);
-  const [upstreamOptions, setUpstreamOptions] = useState<UpstreamOption[]>([]);
   const [proxyDns, setProxyDns] = useState<ProxyDns>({ state: 'idle' });
 
   const { showAlert, showConfirm } = useModalStore();
 
-  const loadUpstreams = async () => {
-    try {
-      const data = await nginxService.getUpstreams();
-      setUpstreamOptions(data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   const openCreate = () => {
     setEditingName(null);
     setForm(emptyForm);
-    loadUpstreams();
     setShowModal(true);
   };
 
@@ -66,7 +54,6 @@ export function useNginxSites() {
       sslKey: site.sslKey,
       websocket: site.websocket,
     });
-    loadUpstreams();
     setShowModal(true);
   };
 
@@ -148,10 +135,6 @@ export function useNginxSites() {
     }
   };
 
-  const allUpstreams = upstreamOptions.flatMap((c) =>
-    c.upstreams.map((u) => ({ ...u, containerName: c.name })),
-  );
-
   return {
     sites,
     showModal,
@@ -160,8 +143,6 @@ export function useNginxSites() {
     setEditingName,
     form,
     setForm,
-    upstreamOptions,
-    allUpstreams,
     // 같은 도메인의 연결 대상이 바뀌면 이전 DNS 결과로 발급을 안내하지 않는다.
     proxyDnsStatus:
       proxyDns.state === 'ready' &&
@@ -171,7 +152,6 @@ export function useNginxSites() {
         : {},
     proxyDnsLoading: proxyDns.state === 'loading',
     proxyDnsFailed: proxyDns.state === 'failed',
-    loadUpstreams,
     openCreate,
     openEdit,
     handleSubmit,

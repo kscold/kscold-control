@@ -1,4 +1,3 @@
-import { Server } from 'lucide-react';
 import {
   DIALOG_LABEL_CLASS,
   Dialog,
@@ -6,18 +5,12 @@ import {
   dialogInputClass,
 } from '@/shared/ui';
 import type { CreateNginxSiteDto } from '../model/nginx.types';
-
-interface FlatUpstream {
-  label: string;
-  value: string;
-  containerName: string;
-}
+import { UpstreamField } from './UpstreamField';
 
 interface SiteFormModalProps {
   editingName: string | null;
   form: CreateNginxSiteDto;
   setForm: (form: CreateNginxSiteDto) => void;
-  allUpstreams: FlatUpstream[];
   onSubmit: () => void;
   onClose: () => void;
 }
@@ -28,7 +21,6 @@ export function SiteFormModal({
   editingName,
   form,
   setForm,
-  allUpstreams,
   onSubmit,
   onClose,
 }: SiteFormModalProps) {
@@ -83,58 +75,10 @@ export function SiteFormModal({
             onChange={(e) => setForm({ ...form, domain: e.target.value })}
           />
         </div>
-        <div>
-          <label htmlFor="site-form-upstream" className={DIALOG_LABEL_CLASS}>
-            Upstream (프록시 대상)
-          </label>
-          {allUpstreams.length > 0 && (
-            <div className="mb-2">
-              <p className="mb-1.5 flex items-center gap-1 text-xs text-gray-500">
-                <Server size={11} className="shrink-0" />
-                실행 중인 컨테이너에서 선택:
-              </p>
-              <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto overscroll-contain">
-                {allUpstreams.map((u) => (
-                  <button
-                    key={u.value}
-                    type="button"
-                    onClick={() => setForm({ ...form, upstream: u.value })}
-                    className={`max-w-full truncate rounded-lg border px-2.5 py-1 text-xs transition ${
-                      form.upstream === u.value
-                        ? 'border-blue-500 bg-blue-600 text-white'
-                        : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-blue-500'
-                    }`}
-                  >
-                    {u.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      upstream: 'http://host.docker.internal:',
-                    })
-                  }
-                  className={`rounded-lg border px-2.5 py-1 text-xs transition ${
-                    form.upstream.startsWith('http://host.docker.internal')
-                      ? 'border-purple-500 bg-purple-600 text-white'
-                      : 'border-gray-700 bg-gray-800 text-purple-300 hover:border-purple-500'
-                  }`}
-                >
-                  Mac 호스트
-                </button>
-              </div>
-            </div>
-          )}
-          <input
-            id="site-form-upstream"
-            className={FIELD_CLASS}
-            placeholder="예: http://ubuntu-projectgamma:8080"
-            value={form.upstream}
-            onChange={(e) => setForm({ ...form, upstream: e.target.value })}
-          />
-        </div>
+        <UpstreamField
+          value={form.upstream}
+          onChange={(upstream) => setForm({ ...form, upstream })}
+        />
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
             <input

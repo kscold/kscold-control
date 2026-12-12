@@ -122,13 +122,30 @@ export class NginxApiService extends BaseApiService {
     }
   }
 
-  async getUpstreams(): Promise<UpstreamOption[]> {
+  async getUpstreams(signal?: AbortSignal): Promise<UpstreamOption[]> {
     try {
       const { data } = await api.get<UpstreamOption[]>(
         `${this.basePath}/upstreams`,
+        { signal },
       );
+      if (
+        !Array.isArray(data) ||
+        data.some(
+          (group) =>
+            !Array.isArray(group?.upstreams) ||
+            group.upstreams.some(
+              (option) =>
+                typeof option?.label !== 'string' ||
+                !option.label.trim() ||
+                typeof option.value !== 'string' ||
+                !option.value.trim(),
+            ),
+        )
+      )
+        throw new Error('연결 대상 목록 형식이 올바르지 않습니다.');
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'getUpstreams', error);
       this.handleError(error, 'Upstream 목록을 불러오는데 실패했습니다.');
     }

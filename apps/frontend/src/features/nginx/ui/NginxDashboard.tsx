@@ -62,7 +62,6 @@ export function NginxDashboard() {
         upstream,
         domain: `${name.replace('ubuntu-', '')}.example.com`,
       });
-      sitesHook.loadUpstreams();
       sitesHook.setShowModal(true);
       setSearchParams({});
     }
@@ -204,7 +203,6 @@ export function NginxDashboard() {
           editingName={sitesHook.editingName}
           form={sitesHook.form}
           setForm={sitesHook.setForm}
-          allUpstreams={sitesHook.allUpstreams}
           onSubmit={sitesHook.handleSubmit}
           onClose={() => sitesHook.setShowModal(false)}
         />
