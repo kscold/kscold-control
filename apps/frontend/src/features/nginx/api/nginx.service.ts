@@ -16,11 +16,30 @@ import type {
 export class NginxApiService extends BaseApiService {
   private readonly basePath = '/nginx';
 
-  async listSites(): Promise<NginxSite[]> {
+  async listSites(signal?: AbortSignal): Promise<NginxSite[]> {
     try {
-      const { data } = await api.get<NginxSite[]>(`${this.basePath}/sites`);
+      const { data } = await api.get<NginxSite[]>(`${this.basePath}/sites`, {
+        signal,
+      });
+      if (
+        !Array.isArray(data) ||
+        data.some(
+          (site) =>
+            !site ||
+            typeof site.name !== 'string' ||
+            !site.name.trim() ||
+            typeof site.domain !== 'string' ||
+            !site.domain.trim() ||
+            typeof site.upstream !== 'string' ||
+            typeof site.ssl !== 'boolean' ||
+            typeof site.websocket !== 'boolean' ||
+            typeof site.enabled !== 'boolean',
+        )
+      )
+        throw new Error('사이트 목록 형식이 올바르지 않습니다.');
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'listSites', error);
       this.handleError(error, '사이트 목록을 불러오는데 실패했습니다.');
     }

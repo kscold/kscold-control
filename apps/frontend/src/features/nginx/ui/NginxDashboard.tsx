@@ -35,14 +35,13 @@ export function NginxDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const sitesHook = useNginxSites();
+  const siteCount = sitesHook.sites.failed
+    ? null
+    : sitesHook.sites.data?.length;
   const configHook = useNginxConfig();
   const certsHook = useNginxCerts();
   const { certificates, renewal, loadCerts } = certsHook;
   const [dnsDomain, setDnsDomain] = useState('');
-
-  useEffect(() => {
-    sitesHook.loadSites();
-  }, []);
 
   useEffect(() => {
     if (tab === 'ssl') loadCerts();
@@ -110,9 +109,7 @@ export function NginxDashboard() {
         {tabs.map(({ id, label, icon: Icon }) => {
           const count =
             id === 'proxy'
-              ? sitesHook.loading || sitesHook.loadError
-                ? null
-                : sitesHook.sites.length
+              ? siteCount
               : id === 'ssl'
                 ? certificates.data?.length
                 : null;
@@ -168,14 +165,6 @@ export function NginxDashboard() {
 
       {tab === 'proxy' && (
         <>
-          {sitesHook.loadError && (
-            <p
-              role="alert"
-              className="mb-3 rounded-lg border border-red-800 bg-red-950/30 px-3 py-2 text-sm text-red-200"
-            >
-              사이트 목록을 불러오지 못했습니다: {sitesHook.loadError}
-            </p>
-          )}
           {sitesHook.proxyDnsFailed && (
             <p role="alert" className="mb-3 text-sm text-amber-200">
               사이트 DNS 상태를 불러오지 못했습니다.
@@ -184,7 +173,6 @@ export function NginxDashboard() {
           <SiteList
             canWrite={canWrite}
             sites={sitesHook.sites}
-            loading={sitesHook.loading}
             proxyDnsStatus={sitesHook.proxyDnsStatus}
             proxyDnsLoading={sitesHook.proxyDnsLoading}
             onOpenCreate={sitesHook.openCreate}
