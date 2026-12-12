@@ -1,13 +1,13 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useAuthStore } from '@/shared/model';
 import { logsService } from '../api/logs.service';
 import type {
-  DockerLogArchiveSource,
   DockerLogFilter,
   DockerLogSince,
   LogLineCount,
   LogType,
 } from '../model/logs.types';
+import { useLogSources } from './useLogSources';
 import { LIVE_SOURCE_ID } from '../lib/logs.constants';
 
 interface UseLogsOptions {
@@ -16,8 +16,7 @@ interface UseLogsOptions {
   loadDockerContainers: () => Promise<void>;
 }
 
-type StreamStatus =
-  'idle' | 'connecting' | 'live' | 'reconnecting' | 'ended' | 'error';
+type StreamStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'error';
 
 const DEFAULT_LINE_COUNT = 200;
 const STREAM_CATCHUP_LINE_COUNT = 500;
@@ -26,7 +25,7 @@ const STREAM_RECONNECT_MAX_ATTEMPTS = 10;
 
 function capStreamLines(lines: string[], lineCount: LogLineCount) {
   const maxLines =
-    typeof lineCount === 'number' ? Math.max(lineCount, 200) : 2000;
+    typeof lineCount === 'number' ? Math.max(lineCount, 1) : lines.length;
   return lines.slice(-maxLines);
 }
 
@@ -52,33 +51,22 @@ function parseLogTimestamp(line: string) {
   return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
 }
 
-function appendUniqueLines(
+function joinLogWindows(
   current: string[],
   incoming: string[],
   lineCount: LogLineCount,
 ) {
-  if (incoming.length === 0) {
-    return current;
+  if (!incoming.length) return current;
+  // 같은 오류도 여러 번 발생할 수 있어 앞 구간의 끝과 다음 구간의 시작이 겹칠 때만 합친다.
+  let overlap = Math.min(current.length, incoming.length);
+  while (overlap > 0) {
+    const start = current.length - overlap;
+    let i = 0;
+    while (i < overlap && current[start + i] === incoming[i]) i++;
+    if (i === overlap) break;
+    overlap--;
   }
-
-  const recentWindow = current.slice(-2000);
-  const recent = new Set(recentWindow);
-  const merged = [...current];
-
-  incoming.forEach((line) => {
-    if (!line.trim()) {
-      return;
-    }
-
-    if (recent.has(line)) {
-      return;
-    }
-
-    merged.push(line);
-    recent.add(line);
-  });
-
-  return capStreamLines(merged, lineCount);
+  return capStreamLines(current.concat(incoming.slice(overlap)), lineCount);
 }
 
 export function useLogs({
@@ -92,36 +80,37 @@ export function useLogs({
   const [searchTerm, setSearchTerm] = useState('');
   const [lineCount, setLineCount] = useState<LogLineCount>(DEFAULT_LINE_COUNT);
   const [dockerTimestamps, setDockerTimestamps] = useState(true);
-  const [dockerSince, setDockerSince] = useState<DockerLogSince>('none');
+  const [dockerSince, selectSince] = useState<DockerLogSince>('none');
   const [dockerStartAt, setDockerStartAt] = useState('');
   const [dockerEndAt, setDockerEndAt] = useState('');
   const [dockerFilter, setDockerFilter] = useState<DockerLogFilter>('all');
-  const [archiveSources, setArchiveSources] = useState<
-    DockerLogArchiveSource[]
-  >([]);
-  const [selectedSourceId, setSelectedSourceId] =
-    useState<string>(LIVE_SOURCE_ID);
+  const {
+    archiveSources,
+    selectedSourceId,
+    setSelectedSourceId,
+    selectedArchiveSource,
+    isArchiveLoading,
+    archiveError,
+    loadArchiveSources,
+  } = useLogSources(logType === 'docker' ? selectedContainer : '');
+  const [logError, setLogError] = useState<string | null>(null);
+  const activeRead = useRef<AbortController | null>(null);
+  const incomingDuringRead = useRef<string[]>([]);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>('idle');
   const [streamError, setStreamError] = useState<string | null>(null);
   const [streamReconnectAttempt, setStreamReconnectAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const [isArchiveLoading, setIsArchiveLoading] = useState(false);
-  const logsEndRef = useRef<HTMLDivElement>(null);
   // 설치마다 이름이 달라 이름에 nginx 가 든 컨테이너를 nginx 로 본다
   const isNginxContainer = /nginx/i.test(selectedContainerName ?? '');
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSeenAtRef = useRef<string | null>(null);
-  const selectedArchiveSource =
-    archiveSources.find((source) => source.id === selectedSourceId) ?? null;
   const isArchiveMode =
     logType === 'docker' && selectedSourceId !== LIVE_SOURCE_ID;
 
   const effectiveLineCount =
-    typeof lineCount === 'number'
-      ? lineCount
-      : logType === 'docker'
-        ? 'all'
-        : 1000;
+    logType !== 'docker' && (lineCount === 'all' || lineCount > 1000)
+      ? DEFAULT_LINE_COUNT
+      : lineCount;
 
   const dockerWindow = useMemo(() => {
     if (dockerSince === 'custom') {
@@ -139,161 +128,120 @@ export function useLogs({
 
   const canUseLiveStream =
     logType === 'docker' &&
+    lineCount !== 'all' &&
     Boolean(selectedContainer) &&
     selectedSourceId === LIVE_SOURCE_ID &&
     dockerSince !== 'custom' &&
     !dockerWindow.until;
 
-  const loadArchiveSources = async () => {
-    if (!selectedContainer) {
-      setArchiveSources([]);
-      return;
-    }
+  const rangeError =
+    logType !== 'docker' || dockerSince !== 'custom'
+      ? null
+      : !dockerWindow.since || !dockerWindow.until
+        ? '시작 시각과 끝 시각을 입력해 주세요.'
+        : dockerWindow.since >= dockerWindow.until
+          ? '끝 시각은 시작 시각보다 늦어야 합니다.'
+          : null;
 
-    setIsArchiveLoading(true);
-    try {
-      const items = await logsService.listArchiveSources(selectedContainer);
-      setArchiveSources(items);
-
-      if (
-        selectedSourceId !== LIVE_SOURCE_ID &&
-        !items.some((source) => source.id === selectedSourceId)
-      ) {
-        setSelectedSourceId(LIVE_SOURCE_ID);
-      }
-    } catch (error) {
-      console.error('Failed to load archive sources:', error);
-      setArchiveSources([]);
-    } finally {
-      setIsArchiveLoading(false);
-    }
-  };
-
-  const buildDockerParams = (
-    overrides?: Partial<{
-      lines: LogLineCount;
-      since: string | null;
-      until: string | null;
-      sourceId: string;
-    }>,
-  ) => {
+  const dockerQuery = useMemo(() => {
+    if (logType !== 'docker' || !selectedContainer || rangeError) return null;
     const params = new URLSearchParams({
       containerId: selectedContainer,
       containerName: selectedContainerName,
-      lines: String(overrides?.lines ?? effectiveLineCount),
+      lines: String(effectiveLineCount),
       timestamps: String(dockerTimestamps),
     });
-
-    const since = overrides?.since ?? dockerWindow.since;
-    const until = overrides?.until ?? dockerWindow.until;
-
-    if (since) {
-      params.set('since', since);
-    }
-
-    if (until) {
-      params.set('until', until);
-    }
-
-    if (dockerFilter !== 'all') {
-      params.set('filter', dockerFilter);
-    }
-
-    if ((overrides?.sourceId ?? selectedSourceId) !== LIVE_SOURCE_ID) {
-      params.set('sourceId', overrides?.sourceId ?? selectedSourceId);
-    }
-
-    return params;
-  };
-
-  const loadLogs = async () => {
-    setIsLoading(true);
-    try {
-      if (logType === 'pm2') {
-        const data = await logsService.getPm2Logs(effectiveLineCount);
-        const combined = [
-          '=== STDOUT ===',
-          ...data.out,
-          '',
-          '=== STDERR ===',
-          ...data.error,
-        ];
-        setLogs(combined);
-      } else if (logType === 'docker' && selectedContainer) {
-        const params = buildDockerParams();
-        setLogs(await logsService.getDockerLogs(params, selectedSourceId));
-      } else if (logType !== 'docker') {
-        setLogs(await logsService.getLogs(logType, effectiveLineCount));
-      }
-    } catch (error) {
-      console.error('Failed to load logs:', error);
-      setLogs(['Failed to load logs. Check permissions.']);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const loadCatchupLogs = async (since: string | null) => {
-    if (!since || !selectedContainer) {
-      return;
-    }
-
-    try {
-      const params = buildDockerParams({
-        lines: STREAM_CATCHUP_LINE_COUNT,
-        since,
-        until: null,
-        sourceId: LIVE_SOURCE_ID,
-      });
-      const incoming = await logsService.getDockerLogs(params, LIVE_SOURCE_ID);
-      setLogs((current) => appendUniqueLines(current, incoming, lineCount));
-    } catch (error) {
-      console.error('Failed to load catch-up logs:', error);
-    }
-  };
-
-  useEffect(() => {
-    if (logType === 'docker') {
-      void loadDockerContainers();
-      void loadArchiveSources();
-    }
-    void loadLogs();
+    if (dockerWindow.since) params.set('since', dockerWindow.since);
+    if (dockerWindow.until) params.set('until', dockerWindow.until);
+    if (dockerFilter !== 'all') params.set('filter', dockerFilter);
+    return params.toString();
   }, [
     logType,
     selectedContainer,
     selectedContainerName,
-    selectedSourceId,
-    lineCount,
+    effectiveLineCount,
     dockerTimestamps,
-    dockerSince,
-    dockerStartAt,
-    dockerEndAt,
+    dockerWindow,
     dockerFilter,
+    rangeError,
   ]);
+
+  const loadLogs = useCallback(async () => {
+    if (logType === 'docker' && !dockerQuery) return;
+    activeRead.current?.abort();
+    const request = new AbortController();
+    activeRead.current = request;
+    incomingDuringRead.current = [];
+    setIsLoading(true);
+    try {
+      let lines: string[];
+      if (logType === 'pm2') {
+        const data = await logsService.getPm2Logs(
+          effectiveLineCount,
+          request.signal,
+        );
+        lines = [
+          ...(data.out.length ? ['=== STDOUT ===', ...data.out] : []),
+          ...(data.error.length ? ['=== STDERR ===', ...data.error] : []),
+        ];
+      } else if (logType === 'docker') {
+        lines = await logsService.getDockerLogs(
+          new URLSearchParams(dockerQuery ?? ''),
+          selectedSourceId,
+          request.signal,
+        );
+      } else {
+        lines = await logsService.getLogs(
+          logType,
+          effectiveLineCount,
+          request.signal,
+        );
+      }
+      if (request.signal.aborted) return;
+      setLogs(
+        joinLogWindows(lines, incomingDuringRead.current, effectiveLineCount),
+      );
+      setLogError(null);
+    } catch {
+      if (!request.signal.aborted) setLogError('로그를 불러오지 못했습니다.');
+    } finally {
+      if (!request.signal.aborted) {
+        activeRead.current = null;
+        incomingDuringRead.current = [];
+        setIsLoading(false);
+      }
+    }
+  }, [logType, effectiveLineCount, dockerQuery, selectedSourceId]);
 
   useEffect(() => {
-    if (!autoRefresh || canUseLiveStream) {
-      return;
-    }
+    if (logType === 'docker') void loadDockerContainers();
+  }, [logType, loadDockerContainers]);
 
-    const interval = setInterval(() => {
-      void loadLogs();
-    }, 3000);
+  useEffect(() => {
+    setLogs([]);
+    setLogError(null);
+    setIsLoading(false);
+    lastSeenAtRef.current = null;
+    void loadLogs();
+    return () => {
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
+  }, [loadLogs]);
 
-    return () => clearInterval(interval);
-  }, [
-    autoRefresh,
-    canUseLiveStream,
-    logType,
-    selectedContainer,
-    selectedSourceId,
-    lineCount,
-    dockerTimestamps,
-    dockerSince,
-    dockerStartAt,
-    dockerEndAt,
-    dockerFilter,
-  ]);
+  useEffect(() => {
+    if (!autoRefresh || canUseLiveStream || logType === 'docker') return;
+    const poll = () => {
+      if (document.visibilityState === 'visible' && !activeRead.current)
+        void loadLogs();
+    };
+    const interval = window.setInterval(poll, 3000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [autoRefresh, canUseLiveStream, logType, loadLogs]);
 
   useEffect(() => {
     if (!autoRefresh || !canUseLiveStream) {
@@ -316,6 +264,7 @@ export function useLogs({
 
     let source: EventSource | null = null;
     let disposed = false;
+    const streamRequest = new AbortController();
     let reconnectAttempts = 0;
 
     const cleanupSource = () => {
@@ -330,8 +279,23 @@ export function useLogs({
         return;
       }
 
-      if (cursorSince) {
-        await loadCatchupLogs(cursorSince);
+      if (cursorSince && dockerQuery) {
+        const catchup = new URLSearchParams(dockerQuery);
+        catchup.set('lines', String(STREAM_CATCHUP_LINE_COUNT));
+        catchup.set('since', cursorSince);
+        try {
+          const incoming = await logsService.getDockerLogs(
+            catchup,
+            LIVE_SOURCE_ID,
+            streamRequest.signal,
+          );
+          if (disposed) return;
+          setLogs((current) => joinLogWindows(current, incoming, lineCount));
+          if (activeRead.current) incomingDuringRead.current.push(...incoming);
+        } catch {
+          if (disposed) return;
+          setLogError('재연결 중 일부 로그를 불러오지 못했습니다.');
+        }
       }
 
       const params = new URLSearchParams({
@@ -353,33 +317,47 @@ export function useLogs({
       setStreamError(null);
       source = new EventSource(logsService.createDockerStreamUrl(params));
 
-      const handleReady = () => {
+      const handleReady = (event: Event) => {
+        if (disposed || event.target !== source) return;
         reconnectAttempts = 0;
         setStreamReconnectAttempt(0);
         setStreamStatus('live');
         lastSeenAtRef.current = new Date().toISOString();
       };
 
-      const handleLine = (event: MessageEvent<string>) => {
+      const handleLine = (event: Event) => {
+        if (disposed || event.target !== source) return;
+        if (
+          !(event instanceof MessageEvent) ||
+          typeof event.data !== 'string'
+        ) {
+          setLogError('실시간 로그 형식이 올바르지 않습니다.');
+          return;
+        }
         try {
-          const payload = JSON.parse(event.data) as { line?: string };
-          if (!payload.line) {
+          const payload: unknown = JSON.parse(event.data);
+          if (
+            !payload ||
+            typeof payload !== 'object' ||
+            !('line' in payload) ||
+            typeof payload.line !== 'string'
+          ) {
+            setLogError('실시간 로그 형식이 올바르지 않습니다.');
             return;
           }
-
-          const lineTimestamp =
-            parseLogTimestamp(payload.line) ?? new Date().toISOString();
-          lastSeenAtRef.current = lineTimestamp;
-          setLogs((current) =>
-            capStreamLines([...current, payload.line!], lineCount),
-          );
-        } catch (error) {
-          console.error('Failed to parse log stream payload:', error);
+          const line = payload.line;
+          if (!line) return;
+          lastSeenAtRef.current =
+            parseLogTimestamp(line) ?? new Date().toISOString();
+          if (activeRead.current) incomingDuringRead.current.push(line);
+          setLogs((current) => capStreamLines([...current, line], lineCount));
+        } catch {
+          setLogError('실시간 로그 형식이 올바르지 않습니다.');
         }
       };
 
-      const scheduleReconnect = () => {
-        if (disposed) {
+      const scheduleReconnect = (event: Event) => {
+        if (disposed || event.target !== source) {
           return;
         }
 
@@ -413,34 +391,17 @@ export function useLogs({
         }, delay);
       };
 
-      const handleEnd = () => {
-        setStreamStatus('ended');
-        scheduleReconnect();
-      };
-
-      const handleErrorEvent = () => {
-        if (disposed) {
-          return;
-        }
-
-        if (source?.readyState === EventSource.CLOSED) {
-          scheduleReconnect();
-          return;
-        }
-
-        scheduleReconnect();
-      };
-
-      source.addEventListener('ready', handleReady as EventListener);
-      source.addEventListener('line', handleLine as EventListener);
-      source.addEventListener('end', handleEnd as EventListener);
-      source.addEventListener('error', handleErrorEvent as EventListener);
+      source.addEventListener('ready', handleReady);
+      source.addEventListener('line', handleLine);
+      source.addEventListener('end', scheduleReconnect);
+      source.addEventListener('error', scheduleReconnect);
     };
 
     void openStream(null);
 
     return () => {
       disposed = true;
+      streamRequest.abort();
       cleanupSource();
       if (reconnectTimerRef.current) {
         clearTimeout(reconnectTimerRef.current);
@@ -457,29 +418,21 @@ export function useLogs({
     dockerTimestamps,
     dockerFilter,
     dockerWindow.since,
+    dockerQuery,
   ]);
 
   useEffect(() => {
-    if (logType !== 'docker' && lineCount === 'all') {
-      setLineCount(DEFAULT_LINE_COUNT);
-    }
-  }, [logType, lineCount]);
+    if (lineCount !== effectiveLineCount) setLineCount(effectiveLineCount);
+  }, [effectiveLineCount, lineCount]);
 
   useEffect(() => {
-    setSelectedSourceId(LIVE_SOURCE_ID);
-  }, [selectedContainer]);
-
-  useEffect(() => {
-    if (isArchiveMode && autoRefresh) {
+    if (
+      logType === 'docker' &&
+      (isArchiveMode || dockerSince === 'custom' || lineCount === 'all')
+    ) {
       setAutoRefresh(false);
     }
-  }, [autoRefresh, isArchiveMode]);
-
-  useEffect(() => {
-    if (logType === 'docker' && dockerSince === 'custom' && autoRefresh) {
-      setAutoRefresh(false);
-    }
-  }, [autoRefresh, dockerSince, logType]);
+  }, [isArchiveMode, dockerSince, logType, lineCount]);
 
   useEffect(() => {
     if (
@@ -491,23 +444,29 @@ export function useLogs({
     }
   }, [dockerFilter, isNginxContainer]);
 
-  useEffect(() => {
-    if (dockerSince !== 'custom') {
-      return;
+  const setDockerSince = (range: DockerLogSince) => {
+    selectSince(range);
+    if (range === 'custom') {
+      if (!dockerStartAt)
+        setDockerStartAt(
+          formatDateTimeLocal(new Date(Date.now() - 60 * 60 * 1000)),
+        );
+      if (!dockerEndAt) setDockerEndAt(formatDateTimeLocal(new Date()));
     }
+  };
 
-    if (!dockerStartAt) {
-      setDockerStartAt(
-        formatDateTimeLocal(new Date(Date.now() - 60 * 60 * 1000)),
-      );
-    }
-
-    if (!dockerEndAt) {
-      setDockerEndAt(formatDateTimeLocal(new Date()));
-    }
-  }, [dockerEndAt, dockerSince, dockerStartAt]);
+  // 터미널 색 코드(ESC[32m 등)는 화면에서 깨진 글자로 보이고 검색도 방해해 먼저 지운다
+  const plainLogs = useMemo(() => logs.map(stripAnsi), [logs]);
+  const filteredLogs = useMemo(() => {
+    const needle = searchTerm.toLowerCase();
+    return needle
+      ? plainLogs.filter((line) => line.toLowerCase().includes(needle))
+      : plainLogs;
+  }, [plainLogs, searchTerm]);
 
   const downloadLogs = () => {
+    const lines = searchTerm ? filteredLogs : logs;
+    if (!lines.length || logError || rangeError || isLoading) return;
     const metadata = [
       `# exportedAt: ${new Date().toISOString()}`,
       `# type: ${logType}`,
@@ -525,13 +484,13 @@ export function useLogs({
       logType === 'docker' ? `# until: ${dockerWindow.until ?? 'none'}` : null,
       logType === 'docker' ? `# filter: ${dockerFilter}` : null,
       logType === 'docker' ? `# streamStatus: ${streamStatus}` : null,
-      `# totalLines: ${logs.length}`,
-      '',
+      searchTerm ? '# filtered: true' : null,
+      `# totalLines: ${lines.length}`,
     ]
       .filter(Boolean)
       .join('\n');
 
-    const content = `${metadata}${logs.join('\n')}`;
+    const content = `${metadata}\n\n${lines.join('\n')}`;
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -545,10 +504,6 @@ export function useLogs({
     a.download = `${logType}-${scope}-${new Date().toISOString()}.log`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const scrollToBottom = () => {
-    logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const loadOlderLogs = () => {
@@ -569,16 +524,6 @@ export function useLogs({
   const resetLogWindow = () => {
     setLineCount(DEFAULT_LINE_COUNT);
   };
-
-  // 터미널 색 코드(ESC[32m 등)는 화면에서 깨진 글자로 보이고 검색도 방해해 먼저 지운다
-  const filteredLogs = useMemo(() => {
-    const plain = logs.map(stripAnsi);
-    return searchTerm
-      ? plain.filter((log) =>
-          log.toLowerCase().includes(searchTerm.toLowerCase()),
-        )
-      : plain;
-  }, [logs, searchTerm]);
 
   const canLoadOlderLogs = logType === 'docker' && lineCount !== 'all';
 
@@ -613,11 +558,12 @@ export function useLogs({
     isNginxContainer,
     isLoading,
     isArchiveLoading,
-    logsEndRef,
+    logError,
+    rangeError,
+    archiveError,
     loadLogs,
     loadArchiveSources,
     downloadLogs,
-    scrollToBottom,
     loadOlderLogs,
     resetLogWindow,
     effectiveLineCount,

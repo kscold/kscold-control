@@ -122,7 +122,11 @@ function DialogPanel({
     }
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (
+      event.shiftKey &&
+      (document.activeElement === first ||
+        document.activeElement === panelRef.current)
+    ) {
       event.preventDefault();
       last.focus();
     } else if (
@@ -205,7 +209,7 @@ function DialogPanel({
               onClick={onClose}
               disabled={busy}
               aria-label="닫기"
-              className="-mr-1.5 -mt-0.5 shrink-0 rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-800 hover:text-white disabled:opacity-40"
+              className="-my-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-800 hover:text-white disabled:opacity-40"
             >
               <X size={18} />
             </button>

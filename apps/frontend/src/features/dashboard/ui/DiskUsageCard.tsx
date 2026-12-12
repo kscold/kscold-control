@@ -1,157 +1,83 @@
 import { HardDrive } from 'lucide-react';
-import {
-  dashboardStorageTones,
-  getDiskProgressTone,
-} from '../lib/dashboard.colors';
-import type { SystemInfo } from '../model/dashboard.types';
 import { formatBytes } from '@/shared/lib';
-import { MetricCard } from './MetricCard';
+import { SkeletonBlock } from '@/shared/ui/SkeletonBlock';
+import { getDiskProgressTone } from '../lib/dashboard.colors';
+import type { SystemInfo } from '../model/dashboard.types';
 import { StackedUsageBar } from './StackedUsageBar';
 
-interface DiskUsageCardProps {
+export function DiskUsageCard({
+  systemInfo,
+}: {
   systemInfo: SystemInfo | null;
-}
-
-export function DiskUsageCard({ systemInfo }: DiskUsageCardProps) {
-  if (!systemInfo) {
-    return (
-      <MetricCard
-        icon={<HardDrive size={18} className="text-orange-300" />}
-        label="Disk"
-        className="min-h-[332px]"
-        value={
-          <div className="space-y-3">
-            <div className="h-10 w-44 animate-pulse rounded-lg bg-gray-800/85" />
-            <div className="h-3 w-full animate-pulse rounded-full bg-gray-800/85" />
-          </div>
-        }
-        footer={
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="rounded-lg border border-gray-800 bg-gray-950/60 px-2.5 py-2"
-              >
-                <div className="h-3 w-20 animate-pulse rounded-md bg-gray-800/85" />
-                <div className="mt-2 h-6 w-24 animate-pulse rounded-md bg-gray-800/85" />
-              </div>
-            ))}
-          </div>
-        }
-      />
-    );
-  }
+}) {
+  if (!systemInfo) return <SkeletonBlock className="h-64 rounded-lg" />;
 
   const { disk } = systemInfo;
-  const diskTone = getDiskProgressTone(disk.usedPercent);
-  const diskSegments = [
-    {
-      label: 'Docker',
-      value: disk.breakdown.docker,
-      tone: dashboardStorageTones.storageDocker,
-      colorClassName: dashboardStorageTones.storageDocker.barClassName,
-    },
-    {
-      label: 'Apps',
-      value: disk.breakdown.applications,
-      tone: dashboardStorageTones.applications,
-      colorClassName: dashboardStorageTones.applications.barClassName,
-    },
-    {
-      label: 'Other',
-      value: disk.breakdown.other,
-      tone: dashboardStorageTones.other,
-      colorClassName: dashboardStorageTones.other.barClassName,
-    },
-    {
-      label: 'Free',
-      value: disk.available,
-      tone: dashboardStorageTones.free,
-      colorClassName: dashboardStorageTones.free.barClassName,
-    },
-  ];
-
-  const detailItems = [
+  const { docker, applications, other, dockerUsage } = disk.breakdown;
+  const segments = [
     {
       label: '저장 경로 기준 Docker',
-      value: formatBytes(disk.breakdown.docker),
-      tone: dashboardStorageTones.storageDocker,
+      value: docker,
+      colorClassName: 'bg-cyan-500',
     },
+    { label: '앱', value: applications, colorClassName: 'bg-rose-500' },
+    { label: '기타', value: other, colorClassName: 'bg-orange-400' },
     {
-      label: '엔진 내부 Docker',
-      value: formatBytes(disk.breakdown.dockerUsage.total),
-      tone: dashboardStorageTones.engineDocker,
-    },
-    {
-      label: '재확보 가능',
-      value: formatBytes(disk.breakdown.dockerUsage.reclaimable),
-      tone: dashboardStorageTones.reclaimable,
-    },
-    {
-      label: '앱',
-      value: formatBytes(disk.breakdown.applications),
-      tone: dashboardStorageTones.applications,
+      label: '여유 공간 (Free)',
+      value: disk.available,
+      colorClassName: 'bg-slate-500',
     },
   ];
-
-  const legendItems = diskSegments;
-
   return (
-    <MetricCard
-      icon={<HardDrive size={18} className={diskTone.iconClassName} />}
-      label="Disk"
-      className="min-h-[332px]"
-      value={
-        <p className="text-lg sm:text-2xl font-bold text-white">
-          {formatBytes(disk.used)} / {formatBytes(disk.total)}
+    <section className="flex h-full flex-col justify-between gap-4 rounded-lg border border-gray-800 bg-gray-900 p-3 sm:p-4">
+      <div className="flex items-center gap-2">
+        <HardDrive
+          size={17}
+          className={getDiskProgressTone(disk.usedPercent).iconClassName}
+        />
+        <h3 className="mr-auto text-sm font-semibold text-white">디스크</h3>
+        <p className="text-sm font-medium tabular-nums text-gray-200">
+          {disk.usedPercent.toFixed(1)}% 사용
         </p>
-      }
-      footer={
-        <>
-          <div className="mt-2">
-            <StackedUsageBar
-              total={disk.total}
-              segments={diskSegments.map((item) => ({
-                label: item.label,
-                value: item.value,
-                colorClassName: item.colorClassName,
-              }))}
-            />
+      </div>
+      <div>
+        <p className="mb-2 flex flex-wrap items-baseline gap-x-2 font-semibold tabular-nums text-white">
+          <span className="text-xl">{formatBytes(disk.used)}</span>
+          <span className="text-sm font-normal text-gray-400">
+            / {formatBytes(disk.total)}
+          </span>
+        </p>
+        <StackedUsageBar total={disk.total} segments={segments} />
+      </div>
+      <dl className="space-y-2 text-sm text-gray-300">
+        {segments.map(({ label, value, colorClassName }) => (
+          <div key={label} className="flex items-center justify-between gap-2">
+            <dt className="flex items-center gap-2">
+              <span
+                className={`size-2 shrink-0 rounded-full ${colorClassName}`}
+              />
+              {label}
+            </dt>
+            <dd className="shrink-0 tabular-nums text-gray-100">
+              {formatBytes(value)}
+            </dd>
           </div>
-          <p className="text-xs text-gray-400">
-            {disk.usedPercent.toFixed(1)}% used
-          </p>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-            {detailItems.map((item) => (
-              <div
-                key={item.label}
-                className={`rounded-lg border px-2.5 py-2 ${item.tone.cardClassName}`}
-              >
-                <p className={`text-[11px] ${item.tone.textClassName}`}>
-                  {item.label}
-                </p>
-                <p className="mt-1 text-sm font-medium text-white">
-                  {item.value}
-                </p>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs">
-            {legendItems.map((item) => (
-              <span key={item.label} className="flex items-center gap-1">
-                <span
-                  className={`inline-block h-2.5 w-2.5 rounded-full ${
-                    item.colorClassName ?? item.tone.dotClassName
-                  }`}
-                />
-                <span className={`${item.tone.textClassName}`}>
-                  {item.label} {formatBytes(item.value)}
-                </span>
-              </span>
-            ))}
-          </div>
-        </>
-      }
-    />
+        ))}
+      </dl>
+      <dl className="grid grid-cols-2 gap-2 border-t border-gray-800 pt-3 text-xs text-gray-400">
+        <div>
+          <dt>엔진 내부 Docker</dt>
+          <dd className="mt-1 text-sm tabular-nums text-gray-100">
+            {formatBytes(dockerUsage.total)}
+          </dd>
+        </div>
+        <div>
+          <dt>재확보 가능</dt>
+          <dd className="mt-1 text-sm tabular-nums text-amber-300">
+            {formatBytes(dockerUsage.reclaimable)}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

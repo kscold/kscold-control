@@ -31,14 +31,35 @@ describe('QuickActions', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      screen.getByRole('button', { name: /운영 키 관리/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Terminal/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Docker Manager/ }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '운영 키 관리' })).toHaveAttribute(
+      'href',
+      '/keys',
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('시스템을 읽을 수 있으면 감시 목록과 로그로 바로 이동할 수 있다', () => {
+    useAuthStore.setState({
+      user: {
+        id: 'viewer',
+        email: 'viewer@example.com',
+        roles: [],
+        permissions: [PERMISSIONS.SYSTEM_READ],
+      },
+    });
+    render(
+      <MemoryRouter>
+        <QuickActions />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: '서비스 감시' })).toHaveAttribute(
+      'href',
+      '/uptime',
+    );
+    expect(screen.getByRole('link', { name: '시스템 로그' })).toHaveAttribute(
+      'href',
+      '/logs',
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });

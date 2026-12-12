@@ -3,13 +3,9 @@ import type { ReactNode } from 'react';
 interface MetricCardProps {
   icon: ReactNode;
   label: string;
-  value: ReactNode;
-  footer?: ReactNode;
-  className?: string;
-  progress?: {
-    value: number;
-    colorClassName: string;
-  };
+  value: string | number;
+  footer: ReactNode;
+  progress?: { value: number; colorClassName: string };
 }
 
 export function MetricCard({
@@ -17,29 +13,31 @@ export function MetricCard({
   label,
   value,
   footer,
-  className,
   progress,
 }: MetricCardProps) {
   return (
-    <div
-      className={`rounded-xl border border-gray-800 bg-gray-900 p-3 sm:p-5 ${className ?? 'min-h-[128px] sm:min-h-[176px]'}`}
-    >
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-3 mb-2">
-        <div className="flex-shrink-0">{icon}</div>
-        <span className="min-w-0 truncate text-gray-400 text-xs sm:text-sm">
-          {label}
-        </span>
+    <div className="min-w-0 rounded-lg border border-gray-800 bg-gray-900 px-2 py-3 min-[390px]:px-3 sm:p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-xs text-gray-300 sm:gap-2 sm:text-sm">
+        <span className="hidden min-[390px]:inline">{icon}</span>
+        {label}
       </div>
-      <div className="min-h-[48px]">{value}</div>
-      {progress ? (
-        <div className="mt-2 w-full bg-gray-700 rounded-full h-2 overflow-hidden">
+      <p className="text-lg font-semibold tabular-nums text-white min-[390px]:text-xl sm:text-2xl">
+        {value}
+      </p>
+      <div
+        className="my-2 h-1.5 overflow-hidden rounded-full bg-gray-700"
+        aria-hidden="true"
+      >
+        {progress && (
           <div
-            className={`h-2 rounded-full transition-all duration-500 ${progress.colorClassName}`}
-            style={{ width: `${Math.min(progress.value, 100)}%` }}
+            className={`h-full rounded-full motion-safe:transition-[width] ${progress.colorClassName}`}
+            style={{ width: `${Math.max(0, Math.min(progress.value, 100))}%` }}
           />
-        </div>
-      ) : null}
-      {footer ? <div className="mt-2 min-h-[20px]">{footer}</div> : null}
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-1 text-xs text-gray-400">
+        {footer}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,124 @@
+import { test, expect, type Page } from '@playwright/test';
+import { preview, readOnly, expectNoOverflow } from './support/control-preview';
+
+async function openMenuPage(page: Page) {
+  await preview(page);
+  await page.route('/api/uptime/monitors', readOnly([]));
+  await page.goto('/uptime');
+  await expect(page.getByText('감시하는 주소가 없습니다.')).toBeVisible();
+}
+
+test('브라우저 저장이 막혀 있으면 메뉴를 바꾼 것처럼 표시하지 않는다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMenuPage(page);
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('mobile-tabs:'))
+        throw new DOMException('blocked', 'QuotaExceededError');
+      return save.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: '더보기' }).click();
+  await page.getByRole('button', { name: '하단 메뉴 편집' }).click();
+  await page.getByRole('checkbox', { name: 'Docker 관리' }).uncheck();
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('alert')).toContainText('저장하지 못했습니다');
+  await page.getByRole('button', { name: '취소' }).click();
+  await page.keyboard.press('Escape');
+  const tabs = page.getByRole('navigation', { name: '주요 화면' });
+  await expect(tabs.getByRole('link', { name: 'Docker' })).toBeVisible();
+});
+
+test('하단 메뉴를 바꾸고 다시 열거나 기본값으로 되돌린다', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openMenuPage(page);
+  const tabs = page.getByRole('navigation', { name: '주요 화면' });
+  const edit = async () => {
+    await tabs.getByRole('button', { name: '더보기' }).click();
+    await page.getByRole('button', { name: '하단 메뉴 편집' }).click();
+  };
+  await edit();
+  const editor = page.getByRole('dialog', { name: '하단 메뉴 편집' });
+  await expect(
+    editor.getByRole('checkbox', { name: '서비스 감시' }),
+  ).toBeDisabled();
+  await editor.getByRole('checkbox', { name: 'Docker 관리' }).uncheck();
+  await editor.getByRole('checkbox', { name: '서비스 감시' }).check();
+  await expectNoOverflow(page);
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(tabs.getByRole('link', { name: '감시' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(tabs.getByRole('link', { name: 'Docker' })).toHaveCount(0);
+  await page.reload();
+  await expect(tabs.getByRole('link', { name: '감시' })).toBeVisible();
+  await edit();
+  await editor.getByRole('button', { name: '기본값' }).click();
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(tabs.getByRole('link', { name: 'Docker' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: '감시' })).toHaveCount(0);
+});
+
+test('더보기 안에서만 키보드가 이동하고 닫을 때 버튼으로 돌아온다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openMenuPage(page);
+  const more = page.getByRole('button', { name: '더보기', exact: true });
+  const dialog = page.getByRole('dialog', { name: '더보기' });
+  await more.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: '로그아웃' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: '닫기' })).toBeFocused();
+  await expectNoOverflow(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+  await more.click();
+  await dialog.getByRole('link', { name: '서비스 감시' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('폰에서 더보기를 연 채 폭을 바꿔도 메뉴가 다시 뜨지 않는다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMenuPage(page);
+  const more = page.getByRole('button', { name: '더보기', exact: true });
+  await more.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('태블릿 메뉴를 펼치거나 접어도 현재 위치와 화면 내용은 유지한다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openMenuPage(page);
+  const sidebar = page.getByRole('complementary');
+  const current = sidebar.getByRole('link', { name: '서비스 감시' });
+  await expect(current).toHaveAttribute('aria-current', 'page');
+  const content = page.getByRole('main');
+  expect(await content.evaluate((el) => el.clientWidth)).toBeGreaterThan(660);
+  await sidebar.getByRole('button', { name: '메뉴 펼치기' }).click();
+  expect(await content.evaluate((el) => el.clientWidth)).toBeLessThan(660);
+  await expect(current).toHaveAttribute('aria-current', 'page');
+  await sidebar.getByRole('button', { name: '메뉴 접기' }).click();
+  expect(await content.evaluate((el) => el.clientWidth)).toBeGreaterThan(660);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(
+    sidebar.getByRole('button', { name: '메뉴 접기' }),
+  ).toBeVisible();
+  await expect(current).toHaveAttribute('aria-current', 'page');
+});

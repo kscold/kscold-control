@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { logsService } from '../api/logs.service';
 import type { DockerContainer } from './logs.types';
 
@@ -26,39 +26,45 @@ export function useDockerContainers() {
   const [selectedContainer, setSelectedContainer] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadDockerContainers = async () => {
+  const active = useRef<AbortController | null>(null);
+  const [loadingContainers, setLoadingContainers] = useState(false);
+
+  const loadDockerContainers = useCallback(async () => {
+    active.current?.abort();
+    const request = new AbortController();
+    active.current = request;
+    setLoadingContainers(true);
     try {
-      const containers = await logsService.listDockerContainers();
+      const containers = await logsService.listDockerContainers(request.signal);
+      if (request.signal.aborted) return;
       const sorted = [...containers].sort(compareByRoleThenName);
-
       setDockerContainers(sorted);
-
-      const selectedStillExists = sorted.some(
-        (container) => container.id === selectedContainer,
-      );
-
-      if (!selectedStillExists) {
-        const preferredDefault =
-          // 설치마다 이름이 다르니 이름에 nginx 가 든 컨테이너(대개 입구 프록시)를 먼저 고른다
-          sorted.find((container) => /nginx/i.test(container.name)) ??
-          sorted[0];
-
-        if (preferredDefault) {
-          setSelectedContainer(preferredDefault.id);
-        }
-      }
+      setSelectedContainer((current) => {
+        if (sorted.some((container) => container.id === current))
+          return current;
+        return (
+          sorted.find((container) => /nginx/i.test(container.name))?.id ??
+          sorted[0]?.id ??
+          ''
+        );
+      });
       setLoadError(null);
-    } catch (error) {
-      console.error('Failed to load docker containers:', error);
-      setLoadError('컨테이너 목록을 불러오지 못했습니다.');
+    } catch {
+      if (!request.signal.aborted)
+        setLoadError('컨테이너 목록을 불러오지 못했습니다.');
+    } finally {
+      if (!request.signal.aborted) setLoadingContainers(false);
     }
-  };
+  }, []);
+
+  useEffect(() => () => active.current?.abort(), []);
 
   return {
     dockerContainers,
     selectedContainer,
     setSelectedContainer,
     loadDockerContainers,
+    loadingContainers,
     loadError,
   };
 }

@@ -1,88 +1,129 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { auditService } from '../api/audit.service';
 import { periodStart } from '../lib/audit-feed-format';
 import type {
   AuditDomain,
-  AuditFeed,
   AuditFeedPeriod,
   AuditFeedView,
 } from './audit.types';
 
 const PAGE_SIZE = 60;
-const SEARCH_DELAY_MS = 300;
+// 서버의 GetAuditFeedUseCase는 반복 기록을 묶은 뒤 최대 300묶음까지만 반환한다.
+export const MAX_GROUPS = 300;
 
-/** 감사 화면 상태: 보기·기간·분류·검색과 더 보기 */
+interface Filters {
+  view: AuditFeedView;
+  period: AuditFeedPeriod | 'date';
+  day: string;
+  domain: AuditDomain;
+  search: string;
+}
+
+function initialFilters(): Filters {
+  const now = new Date();
+  const day = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
+  return { view: 'human', period: 'week', day, domain: 'all', search: '' };
+}
+
+function timeRange({ period, day }: Filters, anchor: Date) {
+  if (period !== 'date')
+    return { from: periodStart(period, anchor), to: anchor.toISOString() };
+  const start = new Date(day + 'T00:00:00');
+  if (Number.isNaN(start.getTime())) return null;
+  // 일광 절약 시간 전환일에는 현지 하루가 24시간이 아닐 수 있다.
+  const end = new Date(start);
+  end.setHours(23, 59, 59, 999);
+  return { from: start.toISOString(), to: end.toISOString() };
+}
+
 export function useAuditFeed() {
-  const [view, setView] = useState<AuditFeedView>('human');
-  const [period, setPeriod] = useState<AuditFeedPeriod>('week');
-  const [domain, setDomain] = useState<AuditDomain | 'all'>('all');
+  const [filters, setFilters] = useState(initialFilters);
   const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [feed, setFeed] = useState<AuditFeed | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const requestId = useRef(0);
+  const [anchor, setAnchor] = useState(() => new Date());
+  const pendingSearch = searchInput.trim() !== filters.search;
 
-  // 입력이 멈춘 뒤에만 검색해 글자마다 요청하지 않는다.
+  const change = useCallback((next: Partial<Filters>) => {
+    setFilters((current) => ({ ...current, ...next }));
+    setLimit(PAGE_SIZE);
+    setAnchor(new Date());
+  }, []);
+
   useEffect(() => {
+    if (!pendingSearch) return;
     const timer = window.setTimeout(
-      () => setSearch(searchInput.trim()),
-      SEARCH_DELAY_MS,
+      () => change({ search: searchInput.trim() }),
+      300,
     );
     return () => window.clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, pendingSearch, change]);
 
-  // 조건이 바뀌면 처음 페이지부터 다시 본다.
-  useEffect(() => {
-    setLimit(PAGE_SIZE);
-  }, [view, period, domain, search]);
-
-  const load = useCallback(async () => {
-    const current = ++requestId.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const next = await auditService.getFeed({
-        view,
-        domain: domain === 'all' ? undefined : domain,
-        search,
-        from: periodStart(period),
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const range = timeRange(filters, anchor);
+      if (!range) return null;
+      const query = {
+        ...range,
+        domain: filters.domain === 'all' ? undefined : filters.domain,
+        search: filters.search,
+      };
+      const feed = await auditService.getFeed({
+        ...query,
+        view: filters.view,
         limit,
+        signal,
       });
-      if (current === requestId.current) setFeed(next);
-    } catch {
-      if (current === requestId.current) {
-        setError('기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      }
-    } finally {
-      if (current === requestId.current) setLoading(false);
-    }
-  }, [view, period, domain, search, limit]);
+      return { filters, feed, query, limit };
+    },
+    [anchor, filters, limit],
+  );
+  const request = usePollingResource(load, null);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // 같은 조건의 새로고침이 실패했을 때만 이전 결과를 유지한다.
+  const current = request.data?.filters === filters ? request.data : null;
+  const feed = current?.feed ?? null;
+  const invalidDay = filters.period === 'date' && !timeRange(filters, anchor);
+  const loading = request.loading || pendingSearch;
+  const error =
+    !loading && !invalidDay && request.failed
+      ? '기록을 불러오지 못했습니다.'
+      : null;
+  const reachedLimit = Boolean(feed?.hasMore && current?.limit === MAX_GROUPS);
 
   return {
-    view,
-    setView,
-    period,
-    setPeriod,
-    domain,
-    setDomain,
-    searchInput,
+    ...filters,
+    setView: (view: Filters['view']) => change({ view }),
+    setPeriod: (period: Filters['period']) => change({ period }),
+    setDay: (day: string) => change({ day }),
+    setDomain: (domain: Filters['domain']) => change({ domain }),
     setSearchInput,
-    search,
+    searchInput,
+    reset: () => {
+      setSearchInput('');
+      change(initialFilters());
+    },
+    hasFilters:
+      filters.domain !== 'all' ||
+      filters.period !== 'week' ||
+      filters.view !== 'human' ||
+      Boolean(searchInput || filters.search),
     feed,
     loading,
     error,
-    reload: load,
-    loadMore: () => setLimit((value) => value + PAGE_SIZE),
-    exportFilters: {
-      domain: domain === 'all' ? undefined : domain,
-      search,
-      from: periodStart(period),
+    invalidDay,
+    reachedLimit,
+    reload: () => setAnchor(new Date()),
+    retry: request.reload,
+    loadMore: () => {
+      if (!loading && current?.feed.hasMore && !reachedLimit)
+        setLimit(current.limit + PAGE_SIZE);
     },
+    exportFilters: current?.query,
+    canExport: !loading && !error && Boolean(feed?.counts.all),
   };
 }

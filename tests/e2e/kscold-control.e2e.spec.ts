@@ -95,52 +95,66 @@ test('로그 화면에서 Docker live와 archive 소스 패널을 렌더링한�
   await expect(
     page.getByRole('heading', { name: '시스템 로그' }),
   ).toBeVisible();
-  await page.getByRole('combobox').first().selectOption('docker');
+  await page
+    .getByRole('combobox', { name: '로그 종류' })
+    .selectOption('docker');
 
-  await expect(page.getByText('Log Sources')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Live' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '로그 원본' })).toHaveValue(
+    'live',
+  );
   await expect(
-    page.getByRole('button', { name: '소스 새로고침' }),
+    page.getByRole('button', { name: '보관 목록 새로고침' }),
   ).toBeVisible();
-  await expect(
-    page.getByText(/live stream과 회전된 docker json-file/),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: '에러만' })).toBeVisible();
+  const errors = page.getByRole('button', { name: '에러만' });
+  await errors.click();
+  await expect(errors).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('combobox').nth(3).selectOption('custom');
+  await page
+    .getByRole('combobox', { name: '조회 기간' })
+    .selectOption('custom');
   await expect(page.getByLabel('시작 시각')).toBeVisible();
   await expect(page.getByLabel('끝 시각')).toBeVisible();
-  await expect(
-    page.getByText(/직접 범위 조회는 시점 고정 조회입니다/),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: '자동 갱신' })).toBeDisabled();
 });
 
-test('운영 감사 화면에서 타임라인을 렌더링한다', async ({ page }) => {
+test('운영 기록 화면에서 보기와 기간, 분류의 선택을 바꾼다', async ({
+  page,
+}) => {
   await page.goto('/audit');
-
-  await expect(page.getByRole('heading', { name: '운영 감사' })).toBeVisible();
-  await expect(page.getByTestId('audit-timeline')).toBeVisible();
-  await expect(page.getByTestId('audit-detail')).toBeVisible();
-  await expect(page.getByTestId('audit-top-actors')).toBeVisible();
-  await expect(page.getByTestId('audit-top-targets')).toBeVisible();
-  await expect(page.getByTestId('audit-time-presets')).toBeVisible();
-  await expect(page.getByTestId('audit-saved-presets')).toBeVisible();
-  await expect(page.getByTestId('audit-export-button')).toBeVisible();
-  await expect(page.getByTestId('audit-export-csv-button')).toBeVisible();
-  await expect(page.getByTestId('audit-copy-url-button')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '운영 기록' })).toBeVisible();
+  const tabs = page.getByRole('tablist', { name: '기록 보기' });
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab', { name: /사람이 한 일/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await tabs.getByRole('tab', { name: /확인할 일/ }).click();
+  await expect(page.getByRole('tabpanel', { name: /확인할 일/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '내보내기' })).toBeVisible();
+  const period = page.getByRole('combobox', { name: '조회 기간' });
+  const domain = page.getByRole('combobox', { name: '기록 분류' });
+  const search = page.getByRole('searchbox', { name: '기록 검색' });
+  await period.selectOption('date');
+  await expect(page.getByLabel('조회 날짜')).toBeVisible();
+  await domain.selectOption('repository');
+  await search.fill('example');
+  await page.getByRole('button', { name: '조회 조건 초기화' }).click();
+  await expect(period).toHaveValue('week');
+  await expect(domain).toHaveValue('all');
+  await expect(search).toHaveValue('');
   await expect(
-    page.getByText(/최근 24시간 .* 전체 .* 잡혀 있습니다/),
+    page.getByRole('tabpanel', { name: /사람이 한 일/ }),
   ).toBeVisible();
-  await expect(
-    page.getByPlaceholder('이벤트, metadata, action 검색'),
-  ).toBeVisible();
-  await expect(page.getByPlaceholder('actor email 또는 id')).toBeVisible();
-  await expect(page.getByPlaceholder('target type 또는 id')).toBeVisible();
-  await expect(page.getByLabel('감사 시작 시각')).toBeVisible();
-  await expect(page.getByLabel('감사 끝 시각')).toBeVisible();
+  await expect(page.getByRole('tabpanel')).toHaveAttribute(
+    'aria-busy',
+    'false',
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('운영 키 화면에서 DB 대상과 ProjectBeta 환경을 전환한다', async ({ page }) => {
+test('운영 키 화면에서 DB 대상과 ProjectBeta 환경을 전환한다', async ({
+  page,
+}) => {
   await page.goto('/keys');
 
   await expect(

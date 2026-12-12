@@ -8,34 +8,47 @@ import type {
 } from '../model/dashboard.types';
 
 export const dashboardService = {
-  async getLiveStats(): Promise<LiveStats> {
-    const { data } = await api.get<LiveStats>('/system/dashboard/stats');
+  async getLiveStats(signal?: AbortSignal): Promise<LiveStats> {
+    const { data } = await api.get<LiveStats>('/system/dashboard/stats', {
+      signal,
+      timeout: 15_000,
+    });
     return data;
   },
 
-  async getSystemInfo(): Promise<SystemInfo> {
-    const { data } = await api.get<SystemInfo>('/system/dashboard/info');
+  async getSystemInfo(signal?: AbortSignal): Promise<SystemInfo> {
+    const { data } = await api.get<SystemInfo>('/system/dashboard/info', {
+      signal,
+      timeout: 60_000,
+    });
     return data;
   },
 
-  async getHistory(hours: number): Promise<MetricPoint[]> {
+  async getHistory(
+    hours: number,
+    signal?: AbortSignal,
+  ): Promise<MetricPoint[]> {
     const { data } = await api.get<{ points: MetricPoint[] }>(
       '/system/dashboard/history',
-      { params: { hours } },
+      { params: { hours }, signal, timeout: 15_000 },
     );
     return data.points;
   },
 
-  async getRemoteAccess(): Promise<RemoteAccessPath[]> {
+  async getRemoteAccess(signal?: AbortSignal): Promise<RemoteAccessPath[]> {
     const { data } = await api.get<RemoteAccessPath[]>(
       '/system/dashboard/remote-access',
+      { signal, timeout: 15_000 },
     );
     return data;
   },
 
-  async getContainerSummary(): Promise<DashboardContainerSummary> {
+  async getContainerSummary(
+    signal?: AbortSignal,
+  ): Promise<DashboardContainerSummary> {
     const { data } = await api.get<DashboardContainerSummary>(
       '/docker/dashboard/container-summary',
+      { signal, timeout: 15_000 },
     );
     return data;
   },
