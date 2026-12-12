@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict';
+import { createReadStream } from 'node:fs';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 const backendRequire = createRequire(
@@ -16,6 +27,92 @@ const expressRequire = createRequire(
   backendRequire.resolve('express/package.json'),
 );
 const qs = expressRequire('qs');
+
+const desktopRequire = createRequire(
+  new URL('../../apps/desktop/package.json', import.meta.url),
+);
+const builder = createRequire(desktopRequire.resolve('electron-builder'));
+const packager = createRequire(builder.resolve('app-builder-lib'));
+
+async function workspace(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'control-packaging-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test('설치 도구가 사용하는 스트림으로 앱을 묶고 원본 내용을 꺼냄', async (t) => {
+  const dir = await workspace(t);
+  const asar = packager('@electron/asar');
+  const archive = join(dir, 'app.asar');
+  const file = join(dir, 'package.json');
+  const content = JSON.stringify({ name: 'example', description: '설치 확인' });
+  await writeFile(file, content);
+  await asar.createPackageFromStreams(archive, [
+    {
+      type: 'file',
+      path: 'package.json',
+      stat: await stat(file),
+      unpacked: false,
+      streamGenerator: () => createReadStream(file),
+    },
+  ]);
+  assert.equal(
+    asar.extractFile(archive, 'package.json').toString('utf8'),
+    content,
+  );
+});
+
+test('설치 도구의 압축 파일에서 첫 디렉터리를 제거하고 앱을 복원함', async (t) => {
+  const dir = await workspace(t);
+  const tar = packager('tar');
+  const file = join(dir, 'app.tar');
+  const cwd = join(dir, 'app');
+  const target = join(dir, 'unpacked');
+  await mkdir(cwd);
+  await mkdir(target);
+  await writeFile(join(cwd, 'main.js'), 'example');
+  await tar.create({ cwd, file, portable: true, prefix: 'example' }, ['.']);
+  await tar.extract({ cwd: target, file, strip: 1 });
+  assert.equal(await readFile(join(target, 'main.js'), 'utf8'), 'example');
+});
+
+test('네이티브 모듈 설치에 쓰는 헤더 압축을 풀 때 필터와 상위 경로 제거를 유지함', async (t) => {
+  const dir = await workspace(t);
+  const rebuild = createRequire(desktopRequire.resolve('@electron/rebuild'));
+  const runner = rebuild('node-gyp')();
+  runner.parseArgv(['node', 'node-gyp', 'rebuild']);
+  assert.equal(runner.todo[0].name, 'rebuild');
+  const gyp = createRequire(rebuild.resolve('node-gyp'));
+  const tar = gyp('tar');
+  const target = join(dir, 'headers');
+  const archive = join(dir, 'source.tar.gz');
+  await mkdir(target);
+  await mkdir(join(dir, 'source'));
+  await writeFile(join(dir, 'source', 'example.h'), 'example');
+  await writeFile(join(dir, 'source', 'notes.txt'), 'notes');
+  await tar.create({ file: archive, gzip: true, cwd: dir }, ['source']);
+  await tar.extract({
+    input: createReadStream(archive),
+    strip: 1,
+    cwd: target,
+    filter: (name) => name.endsWith('.h'),
+  });
+  assert.equal(await readFile(join(target, 'example.h'), 'utf8'), 'example');
+  await assert.rejects(stat(join(target, 'notes.txt')), { code: 'ENOENT' });
+});
+
+test('컨테이너 클라이언트의 메시지를 한글과 함께 직렬화하고 다시 읽음', () => {
+  const docker = createRequire(backendRequire.resolve('dockerode'));
+  const protobuf = docker('protobufjs');
+  const type = protobuf
+    .parse(
+      'syntax="proto3"; message Status { string label = 1; uint32 count = 2; }',
+    )
+    .root.lookupType('Status');
+  const input = { label: '실행 중', count: 3 };
+  const encoded = type.encode(input).finish();
+  assert.deepEqual(type.toObject(type.decode(encoded)), input);
+});
 
 test('실제 플러그인이 검증한 로컬 보완 사본을 사용함', () => {
   const resolved = pluginRequire('deepmerge/package.json');
