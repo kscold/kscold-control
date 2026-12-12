@@ -16,7 +16,6 @@ import { emptyForm } from '../model/nginx.types';
 import { useNginxSites } from '../model/useNginxSites';
 import { useNginxConfig } from '../model/useNginxConfig';
 import { useNginxCerts } from '../model/useNginxCerts';
-import { useNginxDns } from '../model/useNginxDns';
 import { SiteList } from './SiteList';
 import { SiteFormModal } from './SiteFormModal';
 import { CertList } from './CertList';
@@ -39,7 +38,7 @@ export function NginxDashboard() {
   const configHook = useNginxConfig();
   const certsHook = useNginxCerts();
   const { certificates, renewal, loadCerts } = certsHook;
-  const dnsHook = useNginxDns();
+  const [dnsDomain, setDnsDomain] = useState('');
 
   useEffect(() => {
     sitesHook.loadSites();
@@ -47,7 +46,6 @@ export function NginxDashboard() {
 
   useEffect(() => {
     if (tab === 'ssl') loadCerts();
-    if (tab === 'dns') dnsHook.loadDnsAll();
   }, [tab, loadCerts]);
 
   // 컨테이너 카드에서 넘어온 경우 생성 모달을 자동으로 연다
@@ -71,8 +69,7 @@ export function NginxDashboard() {
 
   const handleNavigateDns = (domain: string) => {
     setTab('dns');
-    dnsHook.setSingleDnsCheck(domain);
-    dnsHook.loadDnsAll();
+    setDnsDomain(domain);
   };
 
   return (
@@ -179,6 +176,11 @@ export function NginxDashboard() {
               사이트 목록을 불러오지 못했습니다: {sitesHook.loadError}
             </p>
           )}
+          {sitesHook.proxyDnsFailed && (
+            <p role="alert" className="mb-3 text-sm text-amber-200">
+              사이트 DNS 상태를 불러오지 못했습니다.
+            </p>
+          )}
           <SiteList
             canWrite={canWrite}
             sites={sitesHook.sites}
@@ -209,17 +211,7 @@ export function NginxDashboard() {
       )}
 
       {tab === 'dns' && (
-        <DnsChecker
-          dnsResults={dnsHook.dnsResults}
-          dnsLoading={dnsHook.dnsLoading}
-          publicIp={dnsHook.publicIp}
-          singleDnsCheck={dnsHook.singleDnsCheck}
-          setSingleDnsCheck={dnsHook.setSingleDnsCheck}
-          singleDnsResult={dnsHook.singleDnsResult}
-          singleDnsLoading={dnsHook.singleDnsLoading}
-          onLoadDnsAll={dnsHook.loadDnsAll}
-          onSingleDnsCheck={dnsHook.handleSingleDnsCheck}
-        />
+        <DnsChecker domain={dnsDomain} setDomain={setDnsDomain} />
       )}
 
       {canWrite && sitesHook.showModal && (

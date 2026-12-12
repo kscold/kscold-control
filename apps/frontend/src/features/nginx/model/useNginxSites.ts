@@ -9,6 +9,10 @@ import type {
 } from '../model/nginx.types';
 import { emptyForm } from '../model/nginx.types';
 
+type ProxyDns =
+  | { state: 'idle' | 'loading' | 'failed' }
+  | { state: 'ready'; results: Record<string, DnsCheckResult> };
+
 export function useNginxSites() {
   const [sites, setSites] = useState<NginxSite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,10 +20,7 @@ export function useNginxSites() {
   const [editingName, setEditingName] = useState<string | null>(null);
   const [form, setForm] = useState<CreateNginxSiteDto>(emptyForm);
   const [upstreamOptions, setUpstreamOptions] = useState<UpstreamOption[]>([]);
-  const [proxyDnsStatus, setProxyDnsStatus] = useState<
-    Record<string, DnsCheckResult>
-  >({});
-  const [proxyDnsLoading, setProxyDnsLoading] = useState(false);
+  const [proxyDns, setProxyDns] = useState<ProxyDns>({ state: 'idle' });
 
   const [loadError, setLoadError] = useState<string | null>(null);
   const { showAlert, showConfirm } = useModalStore();
@@ -119,18 +120,17 @@ export function useNginxSites() {
   };
 
   const loadProxyDnsStatus = async () => {
-    setProxyDnsLoading(true);
+    setProxyDns({ state: 'loading' });
     try {
       const data = await nginxService.verifyAllDns();
-      const map: Record<string, DnsCheckResult> = {};
-      data.forEach((r) => {
-        map[r.domain] = r;
+      setProxyDns({
+        state: 'ready',
+        results: Object.fromEntries(
+          data.map((result) => [result.domain, result]),
+        ),
       });
-      setProxyDnsStatus(map);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setProxyDnsLoading(false);
+    } catch {
+      setProxyDns({ state: 'failed' });
     }
   };
 
@@ -150,8 +150,9 @@ export function useNginxSites() {
     setForm,
     upstreamOptions,
     allUpstreams,
-    proxyDnsStatus,
-    proxyDnsLoading,
+    proxyDnsStatus: proxyDns.state === 'ready' ? proxyDns.results : {},
+    proxyDnsLoading: proxyDns.state === 'loading',
+    proxyDnsFailed: proxyDns.state === 'failed',
     loadSites,
     loadUpstreams,
     openCreate,

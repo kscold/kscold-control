@@ -110,13 +110,14 @@ export function SiteList({
                         <Wifi size={10} /> DNS
                       </span>
                     ) : (
-                      <span
-                        className="flex items-center gap-1 text-xs text-yellow-400 bg-yellow-950 px-1.5 py-0.5 rounded cursor-pointer hover:bg-yellow-900"
-                        title="DNS 미전파 — 클릭하여 DNS 탭에서 상세 확인"
+                      <button
+                        type="button"
+                        className="flex min-h-11 items-center gap-1 rounded bg-yellow-950 px-2 text-xs text-yellow-300 hover:bg-yellow-900"
+                        title="DNS 상세 확인"
                         onClick={() => onNavigateDns(site.domain)}
                       >
                         <AlertTriangle size={10} /> DNS 미전파
-                      </span>
+                      </button>
                     ))}
                 </div>
                 <div className="flex items-center gap-1 mt-0.5">

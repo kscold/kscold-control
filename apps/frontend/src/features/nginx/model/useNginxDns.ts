@@ -1,60 +1,46 @@
-import { useState } from 'react';
-import { useModalStore } from '@/shared/model';
+import { useEffect, useRef, useState } from 'react';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { nginxService } from '../api/nginx.service';
-import type { DnsCheckResult } from '../model/nginx.types';
+import type { DnsCheckResult } from './nginx.types';
+
+const loadSites = (signal: AbortSignal) => nginxService.verifyAllDns(signal);
+const loadAddress = (signal: AbortSignal) => nginxService.getPublicIp(signal);
+
+type Lookup =
+  | { state: 'idle' | 'loading' | 'failed' }
+  | { state: 'ready'; data: DnsCheckResult };
 
 export function useNginxDns() {
-  const [dnsResults, setDnsResults] = useState<DnsCheckResult[]>([]);
-  const [dnsLoading, setDnsLoading] = useState(false);
-  const [publicIp, setPublicIp] = useState<string>('');
-  const [singleDnsCheck, setSingleDnsCheck] = useState('');
-  const [singleDnsResult, setSingleDnsResult] = useState<DnsCheckResult | null>(
-    null,
-  );
-  const [singleDnsLoading, setSingleDnsLoading] = useState(false);
+  const sites = usePollingResource(loadSites, null);
+  const address = usePollingResource(loadAddress, null);
+  const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
+  const request = useRef<AbortController | null>(null);
 
-  const { showAlert } = useModalStore();
+  useEffect(() => () => request.current?.abort(), []);
 
-  const loadDnsAll = async () => {
+  function resetLookup() {
+    request.current?.abort();
+    request.current = null;
+    setLookup({ state: 'idle' });
+  }
+
+  async function verify(domain: string) {
+    if (!domain.trim() || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setLookup({ state: 'loading' });
     try {
-      setDnsLoading(true);
-      const [results, ip] = await Promise.all([
-        nginxService.verifyAllDns(),
-        nginxService.getPublicIp(),
-      ]);
-      setDnsResults(results);
-      setPublicIp(ip);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setDnsLoading(false);
-    }
-  };
-
-  const handleSingleDnsCheck = async () => {
-    if (!singleDnsCheck.trim()) return;
-    setSingleDnsLoading(true);
-    try {
-      const data = await nginxService.verifyDns(singleDnsCheck.trim());
-      setSingleDnsResult(data);
-    } catch (e) {
-      showAlert(
-        'DNS 확인 실패: ' + (e instanceof Error ? e.message : String(e)),
+      const data = await nginxService.verifyDns(
+        domain.trim(),
+        controller.signal,
       );
+      if (!controller.signal.aborted) setLookup({ state: 'ready', data });
+    } catch {
+      if (!controller.signal.aborted) setLookup({ state: 'failed' });
     } finally {
-      setSingleDnsLoading(false);
+      if (request.current === controller) request.current = null;
     }
-  };
+  }
 
-  return {
-    dnsResults,
-    dnsLoading,
-    publicIp,
-    singleDnsCheck,
-    setSingleDnsCheck,
-    singleDnsResult,
-    singleDnsLoading,
-    loadDnsAll,
-    handleSingleDnsCheck,
-  };
+  return { sites, address, lookup, verify, resetLookup };
 }

@@ -193,36 +193,61 @@ export class NginxApiService extends BaseApiService {
     }
   }
 
-  async getPublicIp(): Promise<string> {
+  async getPublicIp(signal?: AbortSignal): Promise<string> {
     try {
-      const { data } = await api.get<{ ip: string }>(`${this.basePath}/dns/ip`);
-      return data.ip;
+      const { data } = await api.get<{ ip: string }>(
+        `${this.basePath}/dns/ip`,
+        { signal },
+      );
+      if (
+        typeof data?.ip !== 'string' ||
+        !data.ip.trim() ||
+        data.ip.trim() === 'unknown'
+      ) {
+        throw new Error('공인 IP 미수집');
+      }
+      return data.ip.trim();
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'getPublicIp', error);
       this.handleError(error, '공인 IP를 불러오는데 실패했습니다.');
     }
   }
 
-  async verifyDns(domain: string): Promise<DnsCheckResult> {
+  async verifyDns(
+    domain: string,
+    signal?: AbortSignal,
+  ): Promise<DnsCheckResult> {
     try {
       const { data } = await api.post<DnsCheckResult>(
         `${this.basePath}/dns/verify`,
         { domain },
+        { signal },
       );
+      if (
+        !isDnsResult(data) ||
+        data.domain.toLowerCase() !== domain.toLowerCase()
+      )
+        throw new Error('요청한 도메인의 DNS 결과가 아닙니다.');
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'verifyDns', error);
       this.handleError(error, 'DNS 확인에 실패했습니다.');
     }
   }
 
-  async verifyAllDns(): Promise<DnsCheckResult[]> {
+  async verifyAllDns(signal?: AbortSignal): Promise<DnsCheckResult[]> {
     try {
       const { data } = await api.get<DnsCheckResult[]>(
         `${this.basePath}/dns/verify-all`,
+        { signal },
       );
+      if (!Array.isArray(data) || !data.every(isDnsResult))
+        throw new Error('사이트 DNS 목록 형식이 올바르지 않습니다.');
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('NginxApiService', 'verifyAllDns', error);
       this.handleError(error, 'DNS 검증에 실패했습니다.');
     }
@@ -230,3 +255,20 @@ export class NginxApiService extends BaseApiService {
 }
 
 export const nginxService = new NginxApiService();
+
+function isDnsResult(data: DnsCheckResult): boolean {
+  return (
+    typeof data?.domain === 'string' &&
+    !!data.domain.trim() &&
+    typeof data.allOk === 'boolean' &&
+    Array.isArray(data.records) &&
+    data.records.every(
+      (record) =>
+        typeof record?.type === 'string' &&
+        typeof record.host === 'string' &&
+        typeof record.value === 'string' &&
+        (record.actual == null || typeof record.actual === 'string') &&
+        ['ok', 'missing', 'mismatch'].includes(record.status),
+    )
+  );
+}
