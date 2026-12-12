@@ -79,7 +79,7 @@ export function DnsChecker({
         <p className="text-sm text-gray-400 mb-2">개별 도메인 DNS 확인</p>
         <div className="flex gap-2">
           <input
-            className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
+            className="min-w-0 flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-blue-500"
             placeholder="예: projectgamma.example.com"
             value={singleDnsCheck}
             onChange={(e) => setSingleDnsCheck(e.target.value)}
