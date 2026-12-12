@@ -103,7 +103,7 @@ describe('StorageOverviewView', () => {
     expect(await screen.findByText('14.0 GiB 남음')).toBeInTheDocument();
     expect(screen.getByText('15.0 GiB')).toBeInTheDocument();
     expect(screen.getByText('3.0 GiB')).toBeInTheDocument();
-    expect(screen.getByText('1개가 5 GiB를 넘었습니다')).toBeInTheDocument();
+    expect(screen.getByText('5 GiB 이상 1개')).toBeInTheDocument();
     expect(
       screen.getByText('이름 없는 이미지 cdac329d9115'),
     ).toBeInTheDocument();
@@ -137,6 +137,22 @@ describe('StorageOverviewView', () => {
     ).toBeInTheDocument();
   });
 
+  it('실제 디스크 점유량이 줄지 않았다면 반환 성공으로 알리지 않는다', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(storageService, 'trimDockerDisk').mockResolvedValue({
+      trimmedBytes: 30 * GiB,
+      allocatedBeforeBytes: 62 * GiB,
+      allocatedAfterBytes: 63 * GiB,
+    });
+    renderView();
+    await user.click(await screen.findByRole('button', { name: '공간 반환' }));
+    await user.click(screen.getByRole('button', { name: '확인' }));
+    expect(
+      await screen.findByText(/디스크 사용량이 줄지 않았습니다/),
+    ).toHaveTextContent('63.0 GiB');
+    expect(screen.queryByText(/돌려줬습니다/)).not.toBeInTheDocument();
+  });
+
   it('조회 권한만 있으면 공간 반환 버튼을 보여주지 않는다', async () => {
     signIn([PERMISSIONS.SYSTEM_READ]);
     renderView();
@@ -145,5 +161,109 @@ describe('StorageOverviewView', () => {
     expect(
       screen.queryByRole('button', { name: '공간 반환' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Docker 관리' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('측정 실패와 0을 구분하고 일부 측정값이 빠져도 나머지 결과는 볼 수 있다', async () => {
+    vi.mocked(storageService.getOverview).mockResolvedValue({
+      ...overview,
+      docker: null,
+      dockerVm: null,
+      folders: [
+        { ...overview.folders[0], sizeBytes: null },
+        { ...overview.folders[1], sizeBytes: 0 },
+      ],
+    });
+    renderView();
+
+    expect(await screen.findByText('14.0 GiB 남음')).toBeVisible();
+    expect(screen.getByText('도커 사용량을 확인할 수 없습니다.')).toBeVisible();
+    expect(screen.getByText('0 B')).toBeVisible();
+    expect(screen.getByText('미측정')).toBeVisible();
+    expect(screen.queryByText('없음')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '공간 반환' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('열린 파일 측정 실패를 파일이 없는 것으로 표시하지 않는다', async () => {
+    vi.mocked(storageService.getOverview).mockResolvedValue({
+      ...overview,
+      dockerVm: overview.dockerVm && {
+        ...overview.dockerVm,
+        heldDeletedBytes: null,
+        heldDeletedFiles: 0,
+      },
+    });
+    renderView();
+    expect(await screen.findByText('열린 파일 확인 불가')).toBeVisible();
+    expect(screen.queryByText('없음')).not.toBeInTheDocument();
+  });
+
+  it('경로, 프로젝트, 이미지 ID로 검색하고 항목을 정렬해도 다시 측정하지 않는다', async () => {
+    signIn([PERMISSIONS.SYSTEM_READ, PERMISSIONS.DOCKER_READ]);
+    const user = userEvent.setup();
+    renderView();
+    const search = await screen.findByRole('searchbox', {
+      name: '사용량 검색',
+    });
+    expect(screen.getByRole('link', { name: 'Docker 관리' })).toHaveAttribute(
+      'href',
+      '/docker',
+    );
+    await user.type(search, '/.CODEx');
+    expect(screen.getByText('Codex 대화 기록')).toBeVisible();
+    expect(screen.queryByText('휴지통')).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'infra');
+    expect(screen.getByText('old-db')).toBeVisible();
+    await user.clear(search);
+    await user.type(search, 'cdac');
+    expect(screen.getByText(/이름 없는 이미지/)).toBeVisible();
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '사용량 종류' }),
+      '컨테이너',
+    );
+    expect(screen.getByText('조건에 맞는 항목이 없습니다.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '조건 초기화' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: '사용량 정렬' }),
+      '작은 순',
+    );
+    expect(screen.getAllByText(/^app-/).map((el) => el.textContent)).toEqual([
+      'app-small',
+      'app-large',
+    ]);
+    expect(storageService.getOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('재측정이 실패하면 이전 측정 시각과 검색 조건을 유지하고 재시도로 복구한다', async () => {
+    const user = userEvent.setup();
+    vi.mocked(storageService.getOverview)
+      .mockResolvedValueOnce(overview)
+      .mockRejectedValueOnce(new Error('측정 시간 초과'))
+      .mockResolvedValueOnce({ ...overview, folders: [] });
+    renderView();
+    const search = await screen.findByRole('searchbox');
+    await user.type(search, '휴지통');
+    const reload = screen.getByRole('button', { name: '다시 재기' });
+    await user.click(reload);
+    expect(await screen.findByRole('alert')).toHaveTextContent('이전 측정값');
+    expect(screen.getByRole('alert')).toHaveTextContent('측정 시간 초과');
+    expect(screen.getByText('휴지통')).toBeVisible();
+    expect(screen.getByText(/마지막 측정/)).toHaveAttribute(
+      'datetime',
+      overview.measuredAt,
+    );
+    expect(screen.getByRole('button', { name: '공간 반환' })).toBeDisabled();
+    await user.click(reload);
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(storageService.getOverview).toHaveBeenLastCalledWith(true);
+    expect(search).toHaveValue('휴지통');
+    expect(screen.queryByText('휴지통')).not.toBeInTheDocument();
   });
 });
