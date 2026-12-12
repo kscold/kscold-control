@@ -25,14 +25,16 @@ export class StorageService extends BaseApiService {
   }
 
   /** 맥 자동 실행 작업과 컨테이너 안 폴더를 읽느라 몇 초 걸릴 수 있다. */
-  async getAutomations(): Promise<AutomationsOverview> {
+  async getAutomations(signal?: AbortSignal): Promise<AutomationsOverview> {
     try {
       return (
         await api.get<AutomationsOverview>('/maintenance/automations', {
+          signal,
           timeout: 120_000,
         })
       ).data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.handleError(error, '자동 작업 현황 조회 실패');
     }
   }

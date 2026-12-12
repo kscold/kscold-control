@@ -1,13 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import {
-  Box,
-  Boxes,
-  ChevronDown,
-  Database,
-  Folder,
-  Search,
-  X,
-} from 'lucide-react';
+import { Box, Boxes, Database, Folder } from 'lucide-react';
 import { formatSize } from '../lib/format';
 import {
   selectStorageUsage,
@@ -16,6 +8,7 @@ import {
   type StorageUsage,
 } from '../lib/storage-usage';
 import type { StorageOverview } from '../model/maintenance.types';
+import { MaintenanceFilters, MaintenanceSelect } from './MaintenanceFilters';
 
 const kindIcons = {
   folder: Folder,
@@ -64,8 +57,8 @@ function UsageRow({ item, largest }: { item: StorageUsage; largest: number }) {
   );
 }
 
-const selectClass =
-  'h-11 w-full min-w-0 appearance-none rounded-lg border border-gray-700 bg-gray-900 pl-2 pr-7 text-sm text-gray-200 forced-colors:appearance-auto';
+const usageOptions = { '': '전체 종류', ...usageLabels };
+const orderOptions = { large: '큰 순', small: '작은 순', name: '이름순' };
 
 export function StorageUsageList({ overview }: { overview: StorageOverview }) {
   const [kind, setKind] = useState('');
@@ -79,11 +72,6 @@ export function StorageUsageList({ overview }: { overview: StorageOverview }) {
     1,
   );
   const filtered = !!(kind || query.trim());
-
-  function clearSearch() {
-    setQuery('');
-    searchRef.current?.focus();
-  }
 
   return (
     <section aria-labelledby="storage-list-title">
@@ -100,76 +88,26 @@ export function StorageUsageList({ overview }: { overview: StorageOverview }) {
             : `전체 ${items.length}개`}
         </span>
       </div>
-      <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_8rem]">
-        <div className="relative col-span-2 flex items-center sm:col-span-1">
-          <Search
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 text-gray-400"
-          />
-          <input
-            ref={searchRef}
-            type="search"
-            aria-label="사용량 검색"
-            placeholder="이름, 경로, 프로젝트 검색"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !e.nativeEvent.isComposing)
-                clearSearch();
-            }}
-            className="min-h-11 w-full min-w-0 rounded-lg border border-gray-700 bg-gray-900 pl-9 pr-11 text-base text-white placeholder:text-gray-400 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query && (
-            <button
-              type="button"
-              title="검색어 지우기"
-              aria-label="검색어 지우기"
-              className="absolute right-0 grid size-11 place-items-center text-gray-400 hover:text-white"
-              onClick={clearSearch}
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-        <div className="relative min-w-0">
-          <select
-            className={selectClass}
-            aria-label="사용량 종류"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value="">전체 종류</option>
-            {Object.entries(usageLabels).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 forced-colors:hidden"
-          />
-        </div>
-        <div className="relative min-w-0">
-          <select
-            className={selectClass}
-            aria-label="사용량 정렬"
-            value={order}
-            onChange={(e) => setOrder(e.target.value)}
-          >
-            <option value="large">큰 순</option>
-            <option value="small">작은 순</option>
-            <option value="name">이름순</option>
-          </select>
-          <ChevronDown
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 forced-colors:hidden"
-          />
-        </div>
-      </div>
+      <MaintenanceFilters
+        searchRef={searchRef}
+        label="사용량 검색"
+        placeholder="이름, 경로, 프로젝트 검색"
+        query={query}
+        onQueryChange={setQuery}
+      >
+        <MaintenanceSelect
+          label="사용량 종류"
+          value={kind}
+          onChange={setKind}
+          options={usageOptions}
+        />
+        <MaintenanceSelect
+          label="사용량 정렬"
+          value={order}
+          onChange={setOrder}
+          options={orderOptions}
+        />
+      </MaintenanceFilters>
       {visible.length > 0 ? (
         <ul className="divide-y divide-gray-800 border-b border-gray-800">
           {visible.map((item) => (
@@ -196,7 +134,8 @@ export function StorageUsageList({ overview }: { overview: StorageOverview }) {
               onClick={() => {
                 setKind('');
                 setOrder('large');
-                clearSearch();
+                setQuery('');
+                searchRef.current?.focus();
               }}
             >
               조건 초기화
