@@ -5,7 +5,11 @@ import {
 } from '@/entities/container';
 
 export type Ownership = 'all' | 'managed' | 'external';
-export const states = [['all', '모든 상태'], ...containerStates] as const;
+export const states = [
+  ['all', '모든 상태'],
+  ['not-running', '실행 중 제외'],
+  ...containerStates,
+] as const;
 export type StateFilter = (typeof states)[number][0];
 
 export function matchContainer(container: Container, search: string) {
@@ -31,11 +35,14 @@ export function filterContainers(
   query: string,
 ) {
   const search = query.trim().toLowerCase();
-  const matching = containers.filter(
-    (item) =>
-      (status === 'all' || containerState(item.liveStatus) === status) &&
-      matchContainer(item, search),
-  );
+  const matching = containers.filter((item) => {
+    const state = containerState(item.liveStatus);
+    const selected =
+      status === 'not-running'
+        ? state !== 'running'
+        : status === 'all' || state === status;
+    return selected && matchContainer(item, search);
+  });
   const managed = matching.filter((item) => item.isManaged).length;
   const visible =
     ownership === 'all'
