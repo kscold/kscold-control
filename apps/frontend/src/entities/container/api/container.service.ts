@@ -165,13 +165,15 @@ export class DockerService extends BaseApiService {
     }
   }
 
-  async getTopologySnapshot(): Promise<TopologySnapshot> {
+  async getTopologySnapshot(signal?: AbortSignal): Promise<TopologySnapshot> {
     try {
       const { data } = await api.get<TopologySnapshot>(
         `${this.basePath}/topology/snapshot`,
+        { signal },
       );
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('DockerService', 'getTopologySnapshot', error);
       this.handleError(error, 'Failed to load topology snapshot');
     }

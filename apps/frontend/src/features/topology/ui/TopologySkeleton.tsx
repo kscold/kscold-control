@@ -18,7 +18,7 @@ export function TopologySkeleton() {
           <SkeletonBlock className="h-5 w-40 rounded-lg" />
         </div>
         <SkeletonBlock className="h-10 w-10 rounded-xl border border-gray-700 bg-gray-900/90" />
-        <div className="ml-auto rounded-xl border border-gray-700 bg-gray-900/90 px-3 py-2 backdrop-blur">
+        <div className="ml-auto hidden md:block rounded-xl border border-gray-700 bg-gray-900/90 px-3 py-2 backdrop-blur">
           <div className="flex gap-3">
             {Array.from({ length: 5 }).map((_, index) => (
               <SkeletonBlock key={index} className="h-4 w-14 rounded-md" />

@@ -1,74 +1,115 @@
 import { useState } from 'react';
 import { dockerService } from '@/entities/container';
 import { PERMISSIONS } from '@/shared/config/permissions';
-import { usePermissions } from '@/shared/model';
-import { useModalStore } from '@/shared/model';
+import { useAuthStore, useModalStore, usePermissions } from '@/shared/model';
+import { useTopologyCanvasState } from '../model/useTopologyCanvasState';
+import { useTopologySnapshot } from '../model/useTopologySnapshot';
 import { TopologyCanvas } from './TopologyCanvas';
 import { TopologyLegend } from './TopologyLegend';
 import { TopologySkeleton } from './TopologySkeleton';
-import { useTopologySnapshot } from '../model/useTopologySnapshot';
 
 export function TopologyView() {
-  const { snapshot, loading, error, reload } = useTopologySnapshot();
+  const {
+    data: snapshot,
+    loading,
+    failed,
+    error,
+    reload,
+  } = useTopologySnapshot();
   const { hasPermission } = usePermissions();
+  const preview = useAuthStore((state) => !!state.impersonation);
   const { showConfirm, showAlert } = useModalStore();
-  const [resettingLayout, setResettingLayout] = useState(false);
-  // 캔버스는 화면에 있는 좌표를 기억하므로, 기본 배치로 되돌릴 때는 새로 그리게 키를 바꾼다
+  const [resetting, setResetting] = useState(false);
   const [canvasKey, setCanvasKey] = useState(0);
-  const showSkeleton = loading && !snapshot && !error;
+  const canEdit =
+    !preview &&
+    hasPermission(PERMISSIONS.DOCKER_UPDATE) &&
+    !!snapshot &&
+    !failed;
+  const editable = canEdit && !resetting && !loading;
+  const { nodes, edges, onNodesChange, saving, saveError } =
+    useTopologyCanvasState(snapshot, editable);
 
-  const handleResetLayout = () =>
+  async function resetLayout() {
+    setResetting(true);
+    try {
+      await dockerService.resetTopologyLayout();
+      await reload();
+      setCanvasKey((key) => key + 1);
+    } catch (caught) {
+      showAlert(
+        caught instanceof Error
+          ? caught.message
+          : '배치를 초기화하지 못했습니다.',
+        '자동 정렬 실패',
+      );
+    } finally {
+      setResetting(false);
+    }
+  }
+
+  function confirmReset() {
     showConfirm(
       '옮겨 둔 노드 배치를 지우고 기본 배치로 다시 그릴까요?\n다른 사람의 배치와 서비스에는 영향이 없습니다.',
-      () => {
-        void (async () => {
-          setResettingLayout(true);
-          try {
-            await dockerService.resetTopologyLayout();
-            await reload();
-            setCanvasKey((key) => key + 1);
-          } catch (resetError) {
-            showAlert(
-              resetError instanceof Error
-                ? resetError.message
-                : String(resetError),
-              '자동 정렬 실패',
-            );
-          } finally {
-            setResettingLayout(false);
-          }
-        })();
-      },
+      () => void resetLayout(),
       '자동 정렬',
     );
+  }
+
+  if (loading && !snapshot && !failed) return <TopologySkeleton />;
 
   return (
-    <div className="h-full w-full bg-gray-950 relative">
-      {showSkeleton ? null : (
-        <TopologyLegend
-          loading={loading}
-          onRefresh={reload}
-          generatedAt={snapshot?.summary.generatedAt ?? null}
-          onResetLayout={
-            hasPermission(PERMISSIONS.DOCKER_UPDATE)
-              ? handleResetLayout
-              : undefined
-          }
-          resettingLayout={resettingLayout}
-        />
+    <div className="flex h-full min-h-0 w-full flex-col bg-gray-950">
+      <TopologyLegend
+        loading={loading}
+        onRefresh={reload}
+        generatedAt={snapshot?.summary.generatedAt ?? null}
+        onResetLayout={canEdit && nodes.length ? confirmReset : undefined}
+        resettingLayout={resetting || saving}
+      />
+      {failed && (
+        <p
+          role="alert"
+          className="shrink-0 border-l-2 border-red-400 bg-red-950/30 px-4 py-2 text-sm text-red-200 [overflow-wrap:anywhere]"
+        >
+          {snapshot
+            ? '갱신 실패. 이전 구조도입니다.'
+            : '구조도를 불러오지 못했습니다.'}{' '}
+          {error instanceof Error && error.message}
+        </p>
       )}
-
-      {error ? (
-        <div className="flex h-full items-center justify-center px-4">
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-sm text-red-100">
-            {error}
-          </div>
-        </div>
-      ) : showSkeleton ? (
-        <TopologySkeleton />
-      ) : (
-        <TopologyCanvas key={canvasKey} snapshot={snapshot} />
+      {saveError && !failed && (
+        <p
+          role="alert"
+          className="shrink-0 border-l-2 border-amber-400 bg-amber-950/30 px-4 py-2 text-sm text-amber-200 [overflow-wrap:anywhere]"
+        >
+          {saveError}
+        </p>
       )}
+      <div className="relative min-h-0 flex-1">
+        {snapshot &&
+          (nodes.length ? (
+            <TopologyCanvas
+              key={canvasKey}
+              nodes={nodes}
+              edges={edges}
+              onNodesChange={onNodesChange}
+              editable={editable && !saving}
+            />
+          ) : (
+            <p className="p-6 text-center text-sm text-gray-400">
+              조회된 노드가 없습니다.
+            </p>
+          ))}
+        {saving && (
+          <p
+            role="status"
+            className="absolute inset-x-0 top-2 z-10 mx-auto w-fit rounded-lg bg-gray-800 px-3 py-2 text-sm text-sky-200"
+          >
+            배치 저장 중
+          </p>
+        )}
+      </div>
     </div>
   );
 }
