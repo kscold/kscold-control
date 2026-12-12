@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import {
-  Upload,
-  FolderUp,
-  Loader2,
-  RefreshCw,
-  RotateCcw,
-  Filter,
-} from 'lucide-react';
+import { FolderUp, Loader2, RefreshCw, RotateCcw, Filter } from 'lucide-react';
 import {
   isRepositoryUploadIntegrityError,
   repositoryService,
@@ -25,6 +18,7 @@ import {
   REPOSITORY_UPLOAD_PROTOCOL_VERSION,
 } from '../lib/upload-manifest';
 import { formatBytes } from '@/shared/lib';
+import { RepositoryError } from './RepositoryError';
 import type {
   ClientFile,
   CreateUploadSessionInput,
@@ -274,6 +268,7 @@ export function UploadDropzone({
   );
   const [serverSession, setServerSession] =
     useState<RepositoryUploadSession | null>(null);
+  const [sessionFailed, setSessionFailed] = useState(false);
   const [loadingSession, setLoadingSession] = useState(false);
   const [batchInfo, setBatchInfo] = useState<{
     current: number;
@@ -308,6 +303,7 @@ export function UploadDropzone({
 
   const loadLatestSession = async () => {
     setLoadingSession(true);
+    setSessionFailed(false);
     try {
       const latest = await repositoryService.getLatestUploadSession(project.id);
       if (uploadInFlight.current) return;
@@ -334,8 +330,8 @@ export function UploadDropzone({
       } else {
         publishActivity(null);
       }
-    } catch (sessionError) {
-      console.error('Failed to load repository upload session:', sessionError);
+    } catch {
+      if (!uploadInFlight.current) setSessionFailed(true);
     } finally {
       setLoadingSession(false);
     }
@@ -792,6 +788,12 @@ export function UploadDropzone({
 
   return (
     <div className="space-y-3">
+      {sessionFailed && !uploading && (
+        <RepositoryError
+          message="최근 업로드 상태를 불러오지 못했습니다."
+          onRetry={loadLatestSession}
+        />
+      )}
       {error && (
         <div
           role="alert"
@@ -829,8 +831,17 @@ export function UploadDropzone({
             setScanning(false);
           }
         }}
+        role="button"
+        aria-label="업로드 폴더 선택"
+        aria-disabled={uploading || scanning}
+        tabIndex={uploading || scanning ? -1 : 0}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          if (!uploading && !scanning) inputRef.current?.click();
+        }}
         onClick={() => !uploading && !scanning && inputRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-10 text-center transition-all ${
+        className={`cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors sm:p-8 ${
           dragOver
             ? 'border-blue-500 bg-blue-950/20'
             : 'border-gray-700 hover:border-gray-600'
@@ -889,9 +900,7 @@ export function UploadDropzone({
         ) : (
           <>
             <FolderUp size={40} className="mx-auto text-gray-500" />
-            <p className="mt-4 text-sm text-white">
-              폴더를 드롭하거나 클릭하여 선택
-            </p>
+            <p className="mt-4 text-sm text-white">업로드할 폴더 선택</p>
             <p className="mt-1 text-xs text-gray-500">
               캐시·의존성·빌드 폴더·.git 메타데이터만 자동 제외
             </p>
@@ -1103,16 +1112,6 @@ export function UploadDropzone({
           같은 폴더 다시 선택해서 실패 배치 재시도
         </button>
       ) : null}
-
-      <button
-        onClick={() => {
-          repositoryService.downloadArchive(project.id);
-        }}
-        className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-800"
-      >
-        <Upload size={16} className="rotate-180" />
-        tar.gz로 다운로드
-      </button>
     </div>
   );
 }

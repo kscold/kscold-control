@@ -40,10 +40,10 @@ export function DiffViewer({
         <DiffHeader
           added={stats.added}
           removed={0}
-          note="이전 버전에 없던 새 파일"
+          note="선택한 버전에 없는 파일"
         />
-        <div className="flex-1 overflow-auto bg-[#0d1117]">
-          <div className="flex font-mono text-xs leading-5">
+        <div className="min-h-0 flex-1 overflow-x-auto bg-[#0d1117]">
+          <div className="flex w-max min-w-full font-mono text-xs leading-5">
             <LineGutter count={afterText.split('\n').length} tone="add" />
             <pre className="flex-1 overflow-x-auto py-3">
               {afterText.split('\n').map((line, i) => (
@@ -70,8 +70,8 @@ export function DiffViewer({
           removed={stats.removed}
           note="현재 버전에서 삭제됨"
         />
-        <div className="flex-1 overflow-auto bg-[#0d1117]">
-          <div className="flex font-mono text-xs leading-5">
+        <div className="min-h-0 flex-1 overflow-x-auto bg-[#0d1117]">
+          <div className="flex w-max min-w-full font-mono text-xs leading-5">
             <LineGutter count={beforeText.split('\n').length} tone="del" />
             <pre className="flex-1 overflow-x-auto py-3">
               {beforeText.split('\n').map((line, i) => (
@@ -93,9 +93,9 @@ export function DiffViewer({
   if (rows.length === 0 || (stats.added === 0 && stats.removed === 0)) {
     return (
       <div className="flex h-full flex-col">
-        <DiffHeader added={0} removed={0} note="변경 없음 (바이트 동일)" />
+        <DiffHeader added={0} removed={0} note="변경 없음" />
         <div className="flex flex-1 items-center justify-center bg-[#0d1117] text-sm text-gray-500">
-          이전 버전과 내용이 같습니다
+          선택한 버전과 내용이 같습니다
         </div>
       </div>
     );
@@ -104,8 +104,8 @@ export function DiffViewer({
   return (
     <div className="flex h-full flex-col">
       <DiffHeader added={stats.added} removed={stats.removed} />
-      <div className="flex-1 overflow-auto bg-[#0d1117]">
-        <pre className="font-mono text-xs leading-5">
+      <div className="min-h-0 flex-1 overflow-x-auto bg-[#0d1117]">
+        <pre className="w-max min-w-full font-mono text-xs leading-5">
           {rows.map((row, idx) => (
             <DiffRowLine key={idx} row={row} />
           ))}
@@ -125,7 +125,7 @@ function DiffHeader({
   note?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-gray-800 bg-gray-900/60 px-4 py-2 text-xs">
+    <div className="flex shrink-0 items-center gap-3 border-b border-gray-800 bg-gray-900/60 px-4 py-2 text-xs">
       <span className="whitespace-nowrap rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
         +{added}
       </span>
