@@ -16,7 +16,11 @@ export function clampHistoryHours(value: unknown): number {
   return Math.min(Math.ceil(hours), MAX_HISTORY_HOURS);
 }
 
-/** 오래된 것부터 받은 표본을 같은 길이 구간으로 묶어 평균을 낸다 */
+function average(values: number[]): number {
+  const sum = values.reduce((total, value) => total + value, 0);
+  return Math.round((sum / values.length) * 10) / 10;
+}
+
 export function downsample(
   samples: readonly {
     at: Date;
@@ -31,22 +35,12 @@ export function downsample(
   const points: MetricPoint[] = [];
   for (let i = 0; i < samples.length; i += size) {
     const bucket = samples.slice(i, i + size);
-    const avg = (pick: (s: (typeof bucket)[number]) => number) =>
-      Math.round(
-        (bucket.reduce((sum, s) => sum + pick(s), 0) / bucket.length) * 10,
-      ) / 10;
-    const disks = bucket.filter((s) => s.disk !== null);
+    const disks = bucket.map((s) => s.disk).filter((disk) => disk !== null);
     points.push({
       at: bucket[bucket.length - 1].at.toISOString(),
-      cpu: avg((s) => s.cpu),
-      memory: avg((s) => s.memory),
-      disk: disks.length
-        ? Math.round(
-            (disks.reduce((sum, s) => sum + (s.disk as number), 0) /
-              disks.length) *
-              10,
-          ) / 10
-        : null,
+      cpu: average(bucket.map((s) => s.cpu)),
+      memory: average(bucket.map((s) => s.memory)),
+      disk: disks.length ? average(disks) : null,
     });
   }
   return points;

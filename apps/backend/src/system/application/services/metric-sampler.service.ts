@@ -36,7 +36,7 @@ export class MetricSamplerService {
         sampledAt: minute,
         cpuPercent: cpu.usage,
         memoryPercent: memory.usedPercent,
-        diskPercent: disk ? disk.usedPercent : null,
+        diskPercent: disk && disk.total > 0 ? disk.usedPercent : null,
       });
       if (minute.getMinutes() === 0) {
         await this.samples.pruneBefore(
