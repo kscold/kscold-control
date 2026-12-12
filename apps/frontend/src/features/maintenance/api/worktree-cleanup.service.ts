@@ -13,10 +13,12 @@ import type {
 export class WorktreeCleanupService extends BaseApiService {
   private readonly basePath = '/maintenance/worktree-cleanup';
 
-  async getOverview(): Promise<WorktreeCleanupOverview> {
+  async getOverview(signal?: AbortSignal): Promise<WorktreeCleanupOverview> {
     try {
       return (
-        await api.get<WorktreeCleanupOverview>(`${this.basePath}/targets`)
+        await api.get<WorktreeCleanupOverview>(`${this.basePath}/targets`, {
+          signal,
+        })
       ).data;
     } catch (error) {
       this.handleError(error, '작업 폴더 정리 현황 조회 실패');
@@ -24,12 +26,16 @@ export class WorktreeCleanupService extends BaseApiService {
   }
 
   /** 폴더를 하나씩 살펴보므로 수십 초 걸릴 수 있다. */
-  async preview(id: string): Promise<WorktreeCleanupPreview> {
+  async preview(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<WorktreeCleanupPreview> {
     try {
       return (
         await api.get<WorktreeCleanupPreview>(
           `${this.basePath}/targets/${id}/preview`,
           {
+            signal,
             timeout: 300_000,
           },
         )
@@ -91,12 +97,13 @@ export class WorktreeCleanupService extends BaseApiService {
 
   async listRuns(
     params: { targetId?: string; limit?: number } = {},
+    signal?: AbortSignal,
   ): Promise<WorktreeCleanupRun[]> {
     try {
       return (
         await api.get<{ items: WorktreeCleanupRun[] }>(
           `${this.basePath}/runs`,
-          { params },
+          { params, signal },
         )
       ).data.items;
     } catch (error) {

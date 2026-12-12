@@ -1,83 +1,81 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { worktreeCleanupService } from '../api/worktree-cleanup.service';
-import type {
-  WorktreeCleanupOverview,
-  WorktreeCleanupRun,
-  WorktreeCleanupTargetStatus,
-} from './maintenance.types';
+import type { WorktreeCleanupTargetStatus } from './maintenance.types';
 
 const RUNNING_REFRESH_MS = 3_000;
 const IDLE_REFRESH_MS = 30_000;
+const loadOverview = (signal: AbortSignal) =>
+  worktreeCleanupService.getOverview(signal);
 
-function toMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** 정리 대상 현황과 이력을 불러오고, 정리가 도는 동안에는 자주 갱신한다. */
 export function useWorktreeCleanup(
-  options: {
-    onRunFinished?: (target: WorktreeCleanupTargetStatus) => void;
-  } = {},
+  onRunFinished: (target: WorktreeCleanupTargetStatus) => void,
 ) {
-  const [overview, setOverview] = useState<WorktreeCleanupOverview | null>(
-    null,
+  const [targetId, setTargetId] = useState('');
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [intervalMs, setIntervalMs] = useState(IDLE_REFRESH_MS);
+  const pending = useRef(new Map<string, string>());
+  const overview = usePollingResource(loadOverview, intervalMs);
+  const targets = overview.data?.items;
+
+  const loadRuns = useCallback(
+    async (signal: AbortSignal) => ({
+      targetId,
+      items: await worktreeCleanupService.listRuns(
+        { targetId: targetId || undefined, limit: 30 },
+        signal,
+      ),
+    }),
+    [targetId],
   );
-  const [runs, setRuns] = useState<WorktreeCleanupRun[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const onRunFinishedRef = useRef(options.onRunFinished);
-  onRunFinishedRef.current = options.onRunFinished;
-  const sequenceRef = useRef(0);
-  const runningIdsRef = useRef<Set<string>>(new Set());
+  const history = usePollingResource(loadRuns, intervalMs, historyVersion);
+  const runs = history.data?.targetId === targetId ? history.data.items : null;
 
-  const refresh = useCallback(async ({ silent = false } = {}) => {
-    const sequence = (sequenceRef.current += 1);
-    if (!silent) setLoading(true);
-    try {
-      const [nextOverview, nextRuns] = await Promise.all([
-        worktreeCleanupService.getOverview(),
-        worktreeCleanupService.listRuns({ limit: 30 }),
-      ]);
-      if (sequence !== sequenceRef.current) return;
-      const finished = nextOverview.items.filter(
-        (item) => !item.running && runningIdsRef.current.has(item.id),
-      );
-      runningIdsRef.current = new Set(
-        nextOverview.items
-          .filter((item) => item.running)
-          .map((item) => item.id),
-      );
-      setOverview(nextOverview);
-      setRuns(nextRuns);
-      setError(null);
-      finished.forEach((item) => onRunFinishedRef.current?.(item));
-    } catch (caught) {
-      if (sequence === sequenceRef.current) setError(toMessage(caught));
-    } finally {
-      if (sequence === sequenceRef.current) setLoading(false);
+  useEffect(() => {
+    if (!targets) return;
+    if (targetId && !targets.some((target) => target.id === targetId))
+      setTargetId('');
+    for (const id of pending.current.keys()) {
+      if (!targets.some((target) => target.id === id))
+        pending.current.delete(id);
     }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const anyRunning = overview?.items.some((item) => item.running) ?? false;
-  useEffect(() => {
-    const id = window.setInterval(
-      () => {
-        if (document.visibilityState === 'visible')
-          void refresh({ silent: true });
-      },
-      anyRunning ? RUNNING_REFRESH_MS : IDLE_REFRESH_MS,
+    for (const target of targets) {
+      const run = target.lastRun;
+      if (!run) continue;
+      if (target.running) {
+        if (run.status === 'running' && !pending.current.has(target.id))
+          pending.current.set(target.id, run.id);
+        continue;
+      }
+      // 예약 작업과 수동 실행의 갱신 시점이 달라도 다른 실행의 결과를 완료로 알리지 않는다.
+      if (run.status === 'running' || pending.current.get(target.id) !== run.id)
+        continue;
+      pending.current.delete(target.id);
+      onRunFinished(target);
+    }
+    setIntervalMs(
+      targets.some((target) => target.running)
+        ? RUNNING_REFRESH_MS
+        : IDLE_REFRESH_MS,
     );
-    return () => window.clearInterval(id);
-  }, [anyRunning, refresh]);
+  }, [targets, targetId, onRunFinished]);
 
-  const markRunning = useCallback((id: string) => {
-    // 정리가 다음 조회보다 먼저 끝나도 완료 알림이 나가도록 실행 중으로 표시해 둔다.
-    runningIdsRef.current.add(id);
-  }, []);
+  async function refresh() {
+    setHistoryVersion((version) => version + 1);
+    await overview.reload();
+  }
 
-  return { overview, runs, loading, error, refresh, markRunning };
+  function markRunning(id: string, runId: string) {
+    pending.current.set(id, runId);
+  }
+
+  return {
+    overview,
+    history,
+    targetId,
+    setTargetId,
+    runs,
+    refresh,
+    markRunning,
+  };
 }

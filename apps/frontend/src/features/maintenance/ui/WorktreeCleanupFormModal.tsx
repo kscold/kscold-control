@@ -19,8 +19,8 @@ interface Props {
 }
 
 const FIELD =
-  'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:text-gray-500';
-const HINT = 'text-[11px] leading-4 text-gray-500';
+  'min-h-11 min-w-0 w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-base sm:text-sm text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:text-gray-400';
+const HINT = 'text-xs leading-5 text-gray-400';
 
 /** 정리 대상 등록·수정 모달 (열려 있을 때만 그린다) */
 export function WorktreeCleanupFormModal({
@@ -65,9 +65,15 @@ export function WorktreeCleanupFormModal({
     if (!isEdit && !rootPath.trim().startsWith('/')) {
       return setError('정리 루트는 절대 경로로 적어 주세요.');
     }
-    if (!Number.isInteger(keep) || keep < 0 || keep > 100) {
+    if (
+      !keepRecent.trim() ||
+      !Number.isInteger(keep) ||
+      keep < 0 ||
+      keep > 100
+    ) {
       return setError('남길 개수는 0~100 사이로 입력하세요.');
     }
+    if (!scheduleTime) return setError('매일 실행 시각을 입력하세요.');
     if (refs.length === 0)
       return setError('기준 브랜치를 하나 이상 적어 주세요.');
 
@@ -125,7 +131,7 @@ export function WorktreeCleanupFormModal({
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-4 [overflow-wrap:anywhere]">
         <div className="space-y-1">
           <label
             htmlFor="wt-name"
@@ -189,6 +195,7 @@ export function WorktreeCleanupFormModal({
             <input
               id="wt-keep"
               type="number"
+              inputMode="numeric"
               min={0}
               max={100}
               value={keepRecent}
@@ -267,7 +274,7 @@ export function WorktreeCleanupFormModal({
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-red-900/50 bg-red-950/30 px-3 py-2 text-sm text-red-300"
+            className="rounded-lg border border-red-900/50 bg-red-950/30 px-3 py-2 text-sm text-red-200"
           >
             {error}
           </div>
