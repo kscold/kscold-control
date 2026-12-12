@@ -26,6 +26,7 @@ test('브라우저 저장이 막혀 있으면 메뉴를 바꾼 것처럼 표시�
   await page.getByRole('checkbox', { name: 'Docker 관리' }).uncheck();
   await page.getByRole('button', { name: '저장' }).click();
   await expect(page.getByRole('alert')).toContainText('저장하지 못했습니다');
+  await expect(page.getByRole('alert')).toBeInViewport();
   await page.getByRole('button', { name: '취소' }).click();
   await page.keyboard.press('Escape');
   const tabs = page.getByRole('navigation', { name: '주요 화면' });
@@ -121,4 +122,73 @@ test('태블릿 메뉴를 펼치거나 접어도 현재 위치와 화면 내용�
     sidebar.getByRole('button', { name: '메뉴 접기' }),
   ).toBeVisible();
   await expect(current).toHaveAttribute('aria-current', 'page');
+});
+
+test('제한된 계정은 허용된 기본 메뉴를 쓰되 직접 지정한 한 개만 남길 수 있다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await preview(page, ['dashboard:read', 'system:read']);
+  await page.route('/api/uptime/monitors', readOnly([]));
+  await page.goto('/uptime');
+  const tabs = page.getByRole('navigation', { name: '주요 화면' });
+  await expect(tabs.getByRole('link')).toHaveText([
+    '홈',
+    '감시',
+    '로그',
+    '기록',
+  ]);
+  await page.getByRole('button', { name: '더보기' }).click();
+  await page.getByRole('button', { name: '하단 메뉴 편집' }).click();
+  const editor = page.getByRole('dialog', { name: '하단 메뉴 편집' });
+  for (const name of ['대시보드', '시스템 로그', '운영 기록']) {
+    await editor.getByRole('checkbox', { name }).uncheck();
+  }
+  await editor.getByRole('button', { name: '저장' }).click();
+  await page.reload();
+  await expect(tabs.getByRole('link')).toHaveText(['감시']);
+  await expectNoOverflow(page);
+});
+
+test('체크를 해제하지 않고 하단 탭 순서를 바꾸고 저장하거나 취소한다', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openMenuPage(page);
+  const tabs = page.getByRole('navigation', { name: '주요 화면' });
+  const more = tabs.getByRole('button', { name: '더보기' });
+  const editor = page.getByRole('dialog', { name: '하단 메뉴 편집' });
+  const edit = async () => {
+    await more.click();
+    await page.getByRole('button', { name: '하단 메뉴 편집' }).click();
+  };
+  await edit();
+  await editor.getByRole('button', { name: 'Docker 관리 위로' }).press('Enter');
+  await expect(editor.getByRole('checkbox', { checked: true })).toHaveCount(4);
+  await expectNoOverflow(page);
+  await editor.getByRole('button', { name: '저장' }).click();
+  await expect(more).toBeFocused();
+  await expect(tabs.getByRole('link')).toHaveText([
+    '홈',
+    'Docker',
+    '터미널',
+    '보안',
+  ]);
+  await page.reload();
+  await expect(tabs.getByRole('link')).toHaveText([
+    '홈',
+    'Docker',
+    '터미널',
+    '보안',
+  ]);
+  await edit();
+  await editor.getByRole('button', { name: 'Docker 관리 아래로' }).click();
+  await editor.getByRole('button', { name: '취소' }).click();
+  await page.keyboard.press('Escape');
+  await expect(tabs.getByRole('link')).toHaveText([
+    '홈',
+    'Docker',
+    '터미널',
+    '보안',
+  ]);
 });

@@ -27,8 +27,32 @@ describe('하단 메뉴', () => {
     for (const invalid of [null, [], {}, ['/security'], ['/not-found']]) {
       expect(resolveMobileTabs(items, invalid).map((tab) => tab.to)).toEqual([
         '/',
+        '/uptime',
+        '/logs',
+        '/audit',
       ]);
     }
+  });
+
+  it('직접 고른 메뉴가 적어도 다른 탭을 임의로 추가하지 않는다', () => {
+    const items = visibleNavigation(reader, false);
+    expect(resolveMobileTabs(items, ['/logs']).map((item) => item.to)).toEqual([
+      '/logs',
+    ]);
+  });
+
+  it('화면 수가 네 개 이하면 접근 가능한 화면만 중복 없이 채운다', () => {
+    const items = visibleNavigation(
+      {
+        ...reader,
+        permissions: [PERMISSIONS.DASHBOARD_READ, PERMISSIONS.REPOSITORY_READ],
+      },
+      false,
+    );
+    expect(resolveMobileTabs(items, null).map((item) => item.to)).toEqual([
+      '/',
+      '/repository',
+    ]);
   });
 
   it('관리자 미리보기에서 저장된 원격 데스크톱 메뉴를 복원하지 않는다', () => {
