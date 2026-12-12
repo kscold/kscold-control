@@ -5,6 +5,8 @@ import {
 } from '../lib/dashboard.colors';
 import type { LiveStats } from '../model/dashboard.types';
 import { formatBytes } from '@/shared/lib';
+import { usePermissions } from '@/shared/model';
+import { PERMISSIONS } from '@/shared/config/permissions';
 import { MetricCard } from './MetricCard';
 
 interface SystemStatsCardProps {
@@ -27,19 +29,46 @@ export function SystemStatsCard({
   const cpuTone = cpu && getCpuProgressTone(cpu.usage);
   const memoryTone = memory && getMemoryProgressTone(memory.usedPercent);
   const placeholder = liveFailed ? '조회 실패' : '확인 중';
+  const { hasPermission } = usePermissions();
+  const notRunning =
+    containerCount !== null && runningCount !== null
+      ? containerCount - runningCount
+      : 0;
+  const inspectOthers = !containersFailed && notRunning > 0;
+  const summary =
+    containerCount !== null && runningCount !== null
+      ? `전체 컨테이너 ${containerCount}개, 실행 ${runningCount}개. `
+      : '';
 
   return (
     <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-5 sm:gap-4">
       <MetricCard
         icon={<Container size={17} className="text-blue-400" />}
         label="컨테이너"
+        link={
+          hasPermission(PERMISSIONS.DOCKER_READ)
+            ? inspectOthers
+              ? {
+                  to: '/docker?status=not-running',
+                  label: summary + '실행 중이 아닌 컨테이너 보기',
+                }
+              : { to: '/docker', label: summary + '컨테이너 목록 보기' }
+            : undefined
+        }
         value={containerCount ?? '-'}
         footer={
-          runningCount !== null
-            ? `실행 ${runningCount}개`
-            : containersFailed
-              ? '조회 실패'
-              : '확인 중'
+          runningCount !== null ? (
+            <>
+              <span>실행 {runningCount}개</span>
+              {notRunning > 0 && (
+                <span className="text-amber-300">그 외 {notRunning}개</span>
+              )}
+            </>
+          ) : containersFailed ? (
+            '조회 실패'
+          ) : (
+            '확인 중'
+          )
         }
         progress={
           containerCount && runningCount !== null

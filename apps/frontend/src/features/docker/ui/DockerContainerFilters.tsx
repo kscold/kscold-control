@@ -74,7 +74,7 @@ export function DockerContainerFilters({
         <select
           aria-label="실행 상태"
           value={status}
-          className={`${field} max-w-28 px-2 sm:max-w-32`}
+          className={`${field} max-w-[7.5rem] px-2 sm:max-w-32`}
           onChange={(event) => {
             const next = states.find(([key]) => key === event.target.value);
             if (next) onStatus(next[0]);

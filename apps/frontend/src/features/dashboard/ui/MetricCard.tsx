@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 
 interface MetricCardProps {
   icon: ReactNode;
   label: string;
   value: string | number;
   footer: ReactNode;
+  link?: { to: string; label: string };
   progress?: { value: number; colorClassName: string };
 }
 
@@ -13,13 +16,19 @@ export function MetricCard({
   label,
   value,
   footer,
+  link,
   progress,
 }: MetricCardProps) {
-  return (
-    <div className="min-w-0 rounded-lg border border-gray-800 bg-gray-900 px-2 py-3 min-[390px]:px-3 sm:p-4">
+  const style =
+    'min-w-0 rounded-lg border border-gray-800 bg-gray-900 px-2 py-3 min-[390px]:px-3 sm:p-4';
+  const content = (
+    <>
       <div className="mb-1 flex items-center gap-1.5 text-xs text-gray-300 sm:gap-2 sm:text-sm">
         <span className="hidden min-[390px]:inline">{icon}</span>
         {label}
+        {link && (
+          <ChevronRight size={14} className="ml-auto shrink-0 text-sky-300" />
+        )}
       </div>
       <p className="text-lg font-semibold tabular-nums text-white min-[390px]:text-xl sm:text-2xl">
         {value}
@@ -38,6 +47,18 @@ export function MetricCard({
       <div className="flex flex-wrap gap-x-1 text-xs text-gray-400">
         {footer}
       </div>
-    </div>
+    </>
+  );
+  return link ? (
+    <Link
+      to={link.to}
+      title={link.label}
+      aria-label={link.label}
+      className={style + ' hover:border-sky-600 focus-visible:outline-sky-400'}
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className={style}>{content}</div>
   );
 }

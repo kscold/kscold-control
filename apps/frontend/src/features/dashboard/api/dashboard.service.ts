@@ -50,6 +50,14 @@ export const dashboardService = {
       '/docker/dashboard/container-summary',
       { signal, timeout: 15_000 },
     );
+    if (
+      !Number.isSafeInteger(data?.total) ||
+      !Number.isSafeInteger(data?.running) ||
+      data.running < 0 ||
+      data.running > data.total
+    ) {
+      throw new Error('컨테이너 집계가 올바르지 않습니다.');
+    }
     return data;
   },
 };

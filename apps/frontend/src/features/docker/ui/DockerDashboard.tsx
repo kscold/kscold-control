@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatBytes } from '@/shared/lib';
 import { usePermissions } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
@@ -17,6 +18,7 @@ import { DockerDashboardSkeleton } from './DockerDashboardSkeleton';
 
 import {
   filterContainers,
+  states,
   type Ownership,
   type StateFilter,
 } from '../lib/container-list';
@@ -44,8 +46,11 @@ export function DockerDashboard() {
     createContainer,
   } = useCreateContainer(reload);
   const { checkPermission, hasPermission } = usePermissions();
-  const [ownership, setOwnership] = useState<Ownership>('all');
-  const [status, setStatus] = useState<StateFilter>('all');
+  const [params, setParams] = useSearchParams();
+  const scope = params.get('ownership');
+  const ownership = scope === 'managed' || scope === 'external' ? scope : 'all';
+  const status =
+    states.find(([key]) => key === params.get('status'))?.[0] ?? 'all';
   const [query, setQuery] = useState('');
   const { visible, counts } = filterContainers(
     containers,
@@ -53,11 +58,14 @@ export function DockerDashboard() {
     status,
     query,
   );
-  const reset = () => {
-    setOwnership('all');
-    setStatus('all');
-    setQuery('');
-  };
+  function setFilters(nextOwnership: Ownership, nextStatus: StateFilter) {
+    const next = new URLSearchParams(params);
+    if (nextOwnership === 'all') next.delete('ownership');
+    else next.set('ownership', nextOwnership);
+    if (nextStatus === 'all') next.delete('status');
+    else next.set('status', nextStatus);
+    setParams(next, { replace: true });
+  }
 
   if (initial) return <DockerDashboardSkeleton />;
 
@@ -67,6 +75,8 @@ export function DockerDashboard() {
         isCreating={isCreating}
         loading={loading}
         updatedAt={updatedAt}
+        total={containers.length}
+        visible={visible.length}
         onReload={reload}
         onCreate={
           hasPermission(PERMISSIONS.DOCKER_CREATE)
@@ -90,15 +100,23 @@ export function DockerDashboard() {
             status={status}
             query={query}
             counts={counts}
-            onOwnership={setOwnership}
-            onStatus={setStatus}
+            onOwnership={(value) => setFilters(value, status)}
+            onStatus={(value) => setFilters(ownership, value)}
             onSearch={setQuery}
-            onReset={reset}
+            onReset={() => {
+              setFilters('all', 'all');
+              setQuery('');
+            }}
           />
           {visible.length > 0 ? (
             <ContainerList
               containers={visible}
-              complete={!failed && visible.length === containers.length}
+              complete={
+                !failed &&
+                ownership === 'all' &&
+                status === 'all' &&
+                !query.trim()
+              }
               onStart={startContainer}
               onStop={stopContainer}
               onDelete={deleteContainer}

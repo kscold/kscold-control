@@ -1,4 +1,7 @@
-import { HardDrive } from 'lucide-react';
+import { ChevronRight, HardDrive } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PERMISSIONS } from '@/shared/config/permissions';
+import { usePermissions } from '@/shared/model';
 import { formatBytes } from '@/shared/lib';
 import { SkeletonBlock } from '@/shared/ui/SkeletonBlock';
 import { getDiskProgressTone } from '../lib/dashboard.colors';
@@ -10,6 +13,7 @@ export function DiskUsageCard({
 }: {
   systemInfo: SystemInfo | null;
 }) {
+  const { hasPermission } = usePermissions();
   if (!systemInfo) return <SkeletonBlock className="h-64 rounded-lg" />;
 
   const { disk } = systemInfo;
@@ -35,7 +39,20 @@ export function DiskUsageCard({
           size={17}
           className={getDiskProgressTone(disk.usedPercent).iconClassName}
         />
-        <h3 className="mr-auto text-sm font-semibold text-white">디스크</h3>
+        <h3 className="mr-auto text-sm font-semibold text-white">
+          {hasPermission(PERMISSIONS.SYSTEM_READ) ? (
+            <Link
+              to="/maintenance"
+              className="-my-2 flex min-h-11 items-center gap-1 rounded-sm hover:text-sky-300 focus-visible:outline-sky-400"
+              aria-label="디스크 저장공간 상세"
+              title="저장공간 상세"
+            >
+              디스크 <ChevronRight className="text-sky-300" size={15} />
+            </Link>
+          ) : (
+            '디스크'
+          )}
+        </h3>
         <p className="text-sm font-medium tabular-nums text-gray-200">
           {disk.usedPercent.toFixed(1)}% 사용
         </p>

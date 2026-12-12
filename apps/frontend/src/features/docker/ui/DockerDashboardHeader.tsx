@@ -6,6 +6,8 @@ interface DockerDashboardHeaderProps {
   onReload: () => void;
   loading: boolean;
   updatedAt: number | null;
+  total: number;
+  visible: number;
 }
 
 export function DockerDashboardHeader({
@@ -14,6 +16,8 @@ export function DockerDashboardHeader({
   onReload,
   loading,
   updatedAt,
+  total,
+  visible,
 }: DockerDashboardHeaderProps) {
   return (
     <header className="mb-3 flex shrink-0 items-center gap-2">
@@ -22,9 +26,16 @@ export function DockerDashboardHeader({
           Docker 컨테이너
         </h1>
         {updatedAt !== null && (
-          <div className="mt-0.5 text-xs tabular-nums text-gray-400">
-            {new Date(updatedAt).toLocaleTimeString('ko-KR', { hour12: false })}{' '}
-            기준
+          <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs tabular-nums text-gray-400">
+            <span>
+              조회 가능 {total}개 중 {visible}개
+            </span>
+            <span>
+              {new Date(updatedAt).toLocaleTimeString('ko-KR', {
+                hour12: false,
+              })}{' '}
+              기준
+            </span>
           </div>
         )}
       </div>

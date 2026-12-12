@@ -39,6 +39,27 @@ describe('컨테이너 목록 조건', () => {
     expect(containerState('unknown')).toBe('unknown');
     expect(containerState('unrecognized')).toBe('unknown');
   });
+  it('실행 중을 제외할 때 중지, 재시작, 일시 정지와 미확인 상태를 구분해 유지한다', () => {
+    const others = [
+      'exited',
+      'paused',
+      'restarting',
+      'unknown',
+      'dead',
+      'removing',
+      'created',
+    ].map((liveStatus, index) => ({
+      ...second,
+      id: String(index),
+      liveStatus,
+    }));
+    const rows = filterContainers([first, ...others], 'all', 'not-running', '');
+    expect(rows.visible).toEqual(others);
+    expect(rows.counts).toEqual({ all: 7, managed: 0, external: 7 });
+    expect(
+      filterContainers([first, ...others], 'all', 'stopped', '').visible,
+    ).toEqual([others[0]]);
+  });
   it.each([' demo ', 'ABC', '3200', '8080'])(
     '이름, 식별자와 양쪽 포트로 찾는다: %s',
     (query) => {
