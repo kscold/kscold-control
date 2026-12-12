@@ -1,5 +1,6 @@
 import {
   buildRestoreCommand,
+  createBackupDateFormatter,
   describeRunOrigin,
   formatRelativeTime,
   formatRunDuration,
@@ -8,6 +9,12 @@ import {
 } from './backup-format';
 
 describe('백업 표시 형식', () => {
+  it('기기 설정과 상관없이 예약 시간대로 자정을 넘는 실행 시각을 표시한다', () => {
+    const time = '2026-10-05T18:30:00.000Z';
+    expect(createBackupDateFormatter('Asia/Seoul')(time)).toContain('03:30');
+    expect(createBackupDateFormatter('UTC')(time)).toContain('18:30');
+    expect(createBackupDateFormatter('UTC')('not-a-date')).toBe('시각 미확인');
+  });
   describe('실행 소요 시간', () => {
     it.each([
       ['2026-10-06T05:48:00.000Z', '2026-10-06T05:48:04.200Z', '4초'],

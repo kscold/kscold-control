@@ -1,158 +1,149 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { backupTargetService } from '../api/backup-target.service';
 import type {
-  BackupOverview,
-  BackupRun,
   BackupTargetStatus,
   CreateBackupTargetInput,
   UpdateBackupTargetInput,
 } from './backup.types';
 
-/** 백업이 도는 동안의 갱신 주기 */
 const RUNNING_REFRESH_MS = 3_000;
-
-/** 평소 갱신 주기 — 화면을 띄워 둔 사이 시작된 예약 실행을 놓치지 않으려고 둔다 */
 const IDLE_REFRESH_MS = 30_000;
-
-const RUN_HISTORY_LIMIT = 30;
-
-/** 실행 이력을 모든 대상에 대해 볼 때의 필터 값 */
 export const ALL_TARGETS = 'all';
+export const HISTORY_LIMITS = [30, 50, 100];
 
 interface UseBackupManagementOptions {
-  /** 실행 중이던 대상의 백업이 끝났을 때 한 번 불린다. */
   onRunFinished?: (target: BackupTargetStatus) => void;
 }
 
-function toMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+const loadOverview = (signal: AbortSignal) =>
+  backupTargetService.getOverview(signal);
 
-export function useBackupManagement(options: UseBackupManagementOptions = {}) {
-  const [overview, setOverview] = useState<BackupOverview | null>(null);
-  const [runs, setRuns] = useState<BackupRun[]>([]);
-  const [runFilter, setRunFilter] = useState<string>(ALL_TARGETS);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function useBackupManagement({
+  onRunFinished,
+}: UseBackupManagementOptions = {}) {
+  const [runFilter, setRunFilter] = useState(ALL_TARGETS);
+  const [limit, setLimit] = useState(HISTORY_LIMITS[0]);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [intervalMs, setIntervalMs] = useState(IDLE_REFRESH_MS);
+  const pendingRuns = useRef(new Map<string, string | null>());
+  const targets = usePollingResource(loadOverview, intervalMs);
+  const overview = targets.data;
 
-  const onRunFinishedRef = useRef(options.onRunFinished);
-  onRunFinishedRef.current = options.onRunFinished;
-
-  /** 늦게 도착한 이전 응답이 최신 화면을 덮어쓰지 않게 요청 순번을 센다. */
-  const requestSequenceRef = useRef(0);
-  const hasLoadedRef = useRef(false);
-  const runningIdsRef = useRef<Set<string>>(new Set());
-
-  const refresh = useCallback(
-    async ({ silent = false }: { silent?: boolean } = {}) => {
-      const sequence = (requestSequenceRef.current += 1);
-      if (!silent) setLoading(true);
-
-      try {
-        const [nextOverview, nextRuns] = await Promise.all([
-          backupTargetService.getOverview(),
-          backupTargetService.listRuns({
-            targetId: runFilter === ALL_TARGETS ? undefined : runFilter,
-            limit: RUN_HISTORY_LIMIT,
-          }),
-        ]);
-        if (sequence !== requestSequenceRef.current) return;
-
-        const finished = nextOverview.items.filter(
-          (item) => !item.running && runningIdsRef.current.has(item.id),
-        );
-        runningIdsRef.current = new Set(
-          nextOverview.items
-            .filter((item) => item.running)
-            .map((item) => item.id),
-        );
-
-        setOverview(nextOverview);
-        setRuns(nextRuns);
-        setError(null);
-        hasLoadedRef.current = true;
-        finished.forEach((item) => onRunFinishedRef.current?.(item));
-      } catch (caught) {
-        if (sequence !== requestSequenceRef.current) return;
-        // 보고 있던 내용은 그대로 두고 오류만 알린다.
-        setError(toMessage(caught));
-      } finally {
-        if (sequence === requestSequenceRef.current) setLoading(false);
-      }
+  const loadHistory = useCallback(
+    async (signal: AbortSignal) => {
+      const items = await backupTargetService.listRuns(
+        {
+          targetId: runFilter === ALL_TARGETS ? undefined : runFilter,
+          limit,
+        },
+        signal,
+      );
+      return { items, runFilter, limit };
     },
-    [runFilter],
+    [runFilter, limit],
   );
+  const history = usePollingResource(loadHistory, intervalMs, historyVersion);
 
-  // 처음 열 때와 이력 필터를 바꿀 때 불러온다. 필터 변경은 화면을 비우지 않고 갱신한다.
+  // 필터를 바꾼 직후나 새 조건의 조회가 실패한 경우에 이전 대상의 기록을 노출하지 않는다.
+  const runs =
+    history.data?.runFilter === runFilter && history.data.limit === limit
+      ? history.data.items
+      : null;
+
   useEffect(() => {
-    void refresh({ silent: hasLoadedRef.current });
-  }, [refresh]);
+    if (!overview) return;
+    const pending = pendingRuns.current;
+    for (const id of pending.keys()) {
+      if (!overview.items.some((target) => target.id === id))
+        pending.delete(id);
+    }
+    for (const target of overview.items) {
+      const run = target.lastRun;
+      if (target.running) {
+        if (run?.status === 'running') pending.set(target.id, run.id);
+        else if (!pending.has(target.id)) pending.set(target.id, null);
+        continue;
+      }
 
-  const anyRunning = overview?.items.some((item) => item.running) ?? false;
-
-  useEffect(() => {
-    const id = window.setInterval(
-      () => {
-        if (document.visibilityState === 'visible') {
-          void refresh({ silent: true });
-        }
-      },
-      anyRunning ? RUNNING_REFRESH_MS : IDLE_REFRESH_MS,
+      // 예약 실행의 번호를 모를 수 있다. 수동 실행은 요청한 번호와 같은 결과만 완료로 알린다.
+      const requested = pending.get(target.id);
+      if (
+        requested === undefined ||
+        !run ||
+        run.status === 'running' ||
+        (requested !== null && requested !== run.id)
+      )
+        continue;
+      pending.delete(target.id);
+      onRunFinished?.(target);
+    }
+    setIntervalMs(
+      overview.items.some((item) => item.running)
+        ? RUNNING_REFRESH_MS
+        : IDLE_REFRESH_MS,
     );
-    return () => window.clearInterval(id);
-  }, [anyRunning, refresh]);
+    setRunFilter((id) =>
+      id === ALL_TARGETS || overview.items.some((item) => item.id === id)
+        ? id
+        : ALL_TARGETS,
+    );
+  }, [overview, onRunFinished]);
 
-  const createTarget = useCallback(
-    async (input: CreateBackupTargetInput) => {
-      const target = await backupTargetService.createTarget(input);
-      await refresh({ silent: true });
-      return target;
-    },
-    [refresh],
-  );
+  const refresh = async () => {
+    // 이력이 느려도 현황을 갱신한 즉시 대상별 작업을 다시 허용한다.
+    setHistoryVersion((version) => version + 1);
+    await targets.reload();
+  };
 
-  const updateTarget = useCallback(
-    async (id: string, input: UpdateBackupTargetInput) => {
-      const target = await backupTargetService.updateTarget(id, input);
-      await refresh({ silent: true });
-      return target;
-    },
-    [refresh],
-  );
+  async function createTarget(input: CreateBackupTargetInput) {
+    const target = await backupTargetService.createTarget(input);
+    await refresh();
+    return target;
+  }
 
-  const removeTarget = useCallback(
-    async (id: string) => {
-      const target = await backupTargetService.removeTarget(id);
-      // 지운 대상의 이력을 보고 있었다면 전체 보기로 돌린다. 필터가 바뀌면 다시 불러온다.
-      if (runFilter === id) {
-        setRunFilter(ALL_TARGETS);
-      } else {
-        await refresh({ silent: true });
-      }
-      return target;
-    },
-    [refresh, runFilter],
-  );
+  async function updateTarget(id: string, input: UpdateBackupTargetInput) {
+    const target = await backupTargetService.updateTarget(id, input);
+    await refresh();
+    return target;
+  }
 
-  const runTarget = useCallback(
-    async (id: string) => {
-      const run = await backupTargetService.runTarget(id);
-      // 덤프가 다음 조회보다 먼저 끝나도 완료 알림이 나가도록 실행 중으로 표시해 둔다.
-      runningIdsRef.current.add(id);
-      await refresh({ silent: true });
-      return run;
-    },
-    [refresh],
-  );
+  async function removeTarget(id: string) {
+    const target = await backupTargetService.removeTarget(id);
+    pendingRuns.current.delete(id);
+    setRunFilter((current) => (current === id ? ALL_TARGETS : current));
+    await refresh();
+    return target;
+  }
+
+  async function runTarget(id: string) {
+    const run = await backupTargetService.runTarget(id);
+    pendingRuns.current.set(id, run.id);
+    return run;
+  }
 
   return {
     overview,
+    loading: targets.loading,
+    updatedAt: targets.updatedAt,
+    error: targets.failed
+      ? targets.error instanceof Error
+        ? targets.error.message
+        : '백업 현황 조회 실패'
+      : null,
+    retryOverview: targets.reload,
     runs,
     runFilter,
     setRunFilter,
-    loading,
-    error,
-    anyRunning,
+    limit,
+    setLimit,
+    historyLoading: history.loading,
+    historyError: history.failed
+      ? history.error instanceof Error
+        ? history.error.message
+        : '백업 실행 이력 조회 실패'
+      : null,
+    retryHistory: history.reload,
     refresh,
     createTarget,
     updateTarget,

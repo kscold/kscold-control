@@ -63,7 +63,23 @@ describe('usePollingResource', () => {
       data: 0,
       updatedAt: lastSuccess,
       failed: true,
+      error: new Error('offline'),
       loading: false,
     });
+  });
+
+  it('조회 주기를 바꿔도 실행 중인 요청을 취소하거나 곧바로 중복 조회하지 않는다', async () => {
+    vi.useFakeTimers();
+    const load = vi.fn(async (signal: AbortSignal) => signal);
+    const { result, rerender } = renderHook(
+      (period: number) => usePollingResource(load, period),
+      { initialProps: 30_000 },
+    );
+    rerender(3_000);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result.current.data?.aborted).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

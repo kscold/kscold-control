@@ -118,7 +118,10 @@ describe('BackupView', () => {
     const history = screen
       .getByRole('heading', { name: /실행 이력/ })
       .closest('section') as HTMLElement;
-    expect(within(history).getByText('성공')).toBeInTheDocument();
+    const records = within(history).getByRole('list', {
+      name: '최근 실행 기록',
+    });
+    expect(within(records).getByText('성공')).toBeInTheDocument();
     expect(within(history).getByText('예약')).toBeInTheDocument();
   });
 
@@ -224,7 +227,12 @@ describe('BackupView', () => {
     const user = userEvent.setup();
     const runTarget = vi
       .spyOn(backupTargetService, 'runTarget')
-      .mockResolvedValue({ ...successRun, status: 'running' });
+      .mockResolvedValue({
+        ...successRun,
+        id: 'run-2',
+        status: 'running',
+        finishedAt: null,
+      });
     renderView();
 
     await user.click(await screen.findByRole('button', { name: '지금 실행' }));
@@ -499,10 +507,183 @@ describe('BackupView', () => {
     await user.selectOptions(screen.getByLabelText('대상'), 'target-1');
 
     await waitFor(() =>
-      expect(backupTargetService.listRuns).toHaveBeenLastCalledWith({
-        targetId: 'target-1',
-        limit: 30,
-      }),
+      expect(backupTargetService.listRuns).toHaveBeenLastCalledWith(
+        {
+          targetId: 'target-1',
+          limit: 30,
+        },
+        expect.any(AbortSignal),
+      ),
     );
+  });
+
+  it('이력만 실패했을 때 받은 대상과 오류를 함께 표시하고 이력만 재시도한다', async () => {
+    const user = userEvent.setup();
+    vi.mocked(backupTargetService.listRuns).mockRejectedValueOnce(
+      new Error('기록 조회 중단'),
+    );
+    renderView();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '기록 조회 중단',
+    );
+    expect(screen.getByRole('heading', { name: 'app-prod' })).toBeVisible();
+    expect(screen.queryByText('아직 실행 기록이 없습니다.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: '이력 다시 시도' }));
+    const history = screen.getByRole('region', { name: /실행 이력/ });
+    expect(
+      await within(history).findByRole('list', { name: '최근 실행 기록' }),
+    ).toHaveTextContent('성공');
+    expect(backupTargetService.getOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('현황만 실패해도 실행 이력을 확인할 수 있다', async () => {
+    vi.mocked(backupTargetService.getOverview).mockRejectedValueOnce(
+      new Error('현황 조회 중단'),
+    );
+    renderView();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '현황 조회 중단',
+    );
+    const history = screen.getByRole('region', { name: /실행 이력/ });
+    expect(within(history).getByText('예약')).toBeVisible();
+    expect(screen.queryByText('등록된 백업 대상이 없습니다.')).toBeNull();
+  });
+
+  it('한 번이라도 실행한 대상이 있어도 진행 중이나 첫 실행 전이면 모두 정상이라 하지 않는다', async () => {
+    vi.mocked(backupTargetService.getOverview).mockResolvedValue(
+      overviewOf(
+        buildTarget(),
+        buildTarget({ id: 'target-2', name: 'new-db', lastRun: null }),
+        buildTarget({
+          id: 'target-3',
+          name: 'waiting',
+          running: true,
+          lastRun: null,
+        }),
+      ),
+    );
+    renderView();
+    await screen.findByRole('heading', { name: 'waiting' });
+    expect(screen.queryByText('모두 정상')).toBeNull();
+    expect(screen.getByText('실행 중 1개')).toBeVisible();
+  });
+
+  it('선택한 대상 이력이 실패하면 이전 대상의 기록을 표시하지 않는다', async () => {
+    const user = userEvent.setup();
+    vi.mocked(backupTargetService.getOverview).mockResolvedValue(
+      overviewOf(
+        buildTarget(),
+        buildTarget({ id: 'target-2', name: 'new-db', lastRun: null }),
+      ),
+    );
+    renderView();
+    await screen.findByRole('heading', { name: 'new-db' });
+    const history = screen.getByRole('region', { name: /실행 이력/ });
+    expect(
+      within(history).getByRole('list', { name: '최근 실행 기록' }),
+    ).toHaveTextContent('성공');
+    vi.mocked(backupTargetService.listRuns).mockRejectedValueOnce(
+      new Error('새 대상 이력 실패'),
+    );
+    await user.selectOptions(screen.getByLabelText('대상'), 'target-2');
+    expect(await within(history).findByRole('alert')).toHaveTextContent(
+      '새 대상 이력 실패',
+    );
+    expect(
+      within(history).queryByRole('list', { name: '최근 실행 기록' }),
+    ).toBeNull();
+    expect(
+      within(history).queryByText('아직 실행 기록이 없습니다.'),
+    ).toBeNull();
+  });
+
+  it('빠르게 끝난 수동 실행의 실패가 시작 알림에 가려지지 않는다', async () => {
+    const user = userEvent.setup();
+    const run = { ...successRun, id: 'run-2', trigger: 'manual' as const };
+    vi.spyOn(backupTargetService, 'runTarget').mockResolvedValue({
+      ...run,
+      status: 'running',
+      finishedAt: null,
+    });
+    vi.mocked(backupTargetService.getOverview)
+      .mockResolvedValueOnce(overviewOf(buildTarget()))
+      .mockResolvedValue(
+        overviewOf(
+          buildTarget({
+            lastRun: { ...run, status: 'failed', message: '저장 실패' },
+          }),
+        ),
+      );
+    renderView();
+    await user.click(await screen.findByRole('button', { name: '지금 실행' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'app-prod: 저장 실패',
+    );
+    expect(screen.queryByText(/백업을 시작했습니다/)).toBeNull();
+  });
+
+  it('새 요청의 결과가 아직 없으면 이전 성공 이력으로 완료를 알리지 않는다', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(backupTargetService, 'runTarget').mockResolvedValue({
+      ...successRun,
+      id: 'new-run',
+      status: 'running',
+      finishedAt: null,
+    });
+    renderView();
+    await user.click(await screen.findByRole('button', { name: '지금 실행' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '백업을 시작했습니다',
+    );
+    await user.click(screen.getByRole('button', { name: '새로고침' }));
+    expect(screen.getByRole('status')).not.toHaveTextContent('완료했습니다');
+  });
+
+  it('수동 실행을 접수한 뒤 현황이 도착할 때까지 같은 대상의 실행을 잠근다', async () => {
+    const user = userEvent.setup();
+    const nextRun: BackupRun = {
+      ...successRun,
+      id: 'manual-2',
+      status: 'running',
+      finishedAt: null,
+    };
+    vi.spyOn(backupTargetService, 'runTarget').mockResolvedValue(nextRun);
+    renderView();
+    const button = await screen.findByRole('button', { name: '지금 실행' });
+    let finish!: (value: BackupOverview) => void;
+    const refresh = new Promise<BackupOverview>((resolve) => {
+      finish = resolve;
+    });
+    vi.mocked(backupTargetService.getOverview).mockReturnValueOnce(refresh);
+    await user.click(button);
+    expect(await screen.findByRole('status')).toHaveTextContent('시작했습니다');
+    expect(button).toBeDisabled();
+    await act(async () => {
+      finish(overviewOf(buildTarget({ running: true, lastRun: nextRun })));
+      await refresh;
+    });
+    expect(button).toBeDisabled();
+    expect(backupTargetService.runTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it('실제 실행이 멈췄지만 이력이 진행 중이면 결과를 확인할 수 없다고 표시한다', async () => {
+    vi.mocked(backupTargetService.getOverview).mockResolvedValue(
+      overviewOf(
+        buildTarget({
+          running: false,
+          lastRun: {
+            ...successRun,
+            status: 'running',
+            finishedAt: null,
+            archiveSizeBytes: null,
+          },
+        }),
+      ),
+    );
+    renderView();
+    const target = await screen.findByRole('article', { name: 'app-prod' });
+    expect(within(target).getByText('결과 미확인')).toBeVisible();
+    expect(within(target).queryByText('백업 중')).toBeNull();
+    expect(within(target).queryByText('백업을 완료했습니다.')).toBeNull();
   });
 });
