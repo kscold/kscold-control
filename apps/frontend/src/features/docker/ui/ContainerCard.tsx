@@ -1,4 +1,5 @@
 import {
+  MoreHorizontal,
   Play,
   Square,
   Trash2,
@@ -12,11 +13,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModalStore, usePermissions } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
+import { containerState, states } from '../lib/container-list';
 import type { Container } from '@/entities/container';
 import { backupService } from '../api/mongodb-backup.service';
 import { ContainerLogsDialog } from './ContainerLogsDialog';
 import { containerOpsService } from '../api/container-ops.service';
-
 
 interface ContainerCardProps {
   container: Container;
@@ -26,9 +27,6 @@ interface ContainerCardProps {
   onImport?: (dockerId: string) => void;
 }
 
-/**
- * 컨테이너 하나의 정보와 조작 버튼을 보여주는 카드
- */
 export function ContainerCard({
   container,
   onStart,
@@ -36,7 +34,17 @@ export function ContainerCard({
   onDelete,
   onImport,
 }: ContainerCardProps) {
-  const { checkPermission } = usePermissions();
+  const { hasPermission, checkPermission } = usePermissions();
+  const [expanded, setExpanded] = useState(false);
+  const canUpdate = hasPermission(PERMISSIONS.DOCKER_UPDATE);
+  const canDelete = hasPermission(PERMISSIONS.DOCKER_DELETE);
+  const importAction =
+    !container.isManaged && hasPermission(PERMISSIONS.DOCKER_CREATE)
+      ? onImport
+      : undefined;
+  const canBackup =
+    container.mongoBackup && hasPermission(PERMISSIONS.SYSTEM_WRITE);
+  const canProxy = hasPermission(PERMISSIONS.SYSTEM_READ);
   const navigate = useNavigate();
   const [backupState, setBackupState] = useState<
     'idle' | 'loading' | 'done' | 'error'
@@ -68,8 +76,6 @@ export function ContainerCard({
       ),
     );
 
-  const hasMongo = container.mongoBackup === true;
-
   const handleBackup = async () => {
     setBackupState('loading');
     setBackupMsg('');
@@ -78,9 +84,9 @@ export function ContainerCard({
       setBackupState('done');
       setBackupMsg(`완료 (${data.size})`);
       setTimeout(() => setBackupState('idle'), 4000);
-    } catch (e) {
+    } catch {
       setBackupState('error');
-      setBackupMsg(e instanceof Error ? e.message : '오류');
+      setBackupMsg('DB 백업에 실패했습니다.');
       setTimeout(() => setBackupState('idle'), 4000);
     }
   };
@@ -95,77 +101,80 @@ export function ContainerCard({
     );
   };
 
-  const getStatusColor = (status: string): string => {
-    switch (status.toLowerCase()) {
-      case 'running':
-        return 'bg-green-500';
-      case 'exited':
-      case 'stopped':
-        return 'bg-gray-500';
-      case 'error':
-        return 'bg-red-500';
-      default:
-        return 'bg-yellow-500';
-    }
-  };
-
+  const state = containerState(container.liveStatus);
+  const label = states.find(([key]) => key === state)?.[1];
+  const running = state === 'running';
+  const canStart = canUpdate && (state === 'created' || state === 'stopped');
+  const canStop = canUpdate && running;
+  const hasActions = Boolean(
+    canStart || canStop || canDelete || importAction || canBackup || canProxy,
+  );
+  const color = running
+    ? 'text-emerald-300'
+    : state === 'failed'
+      ? 'text-rose-300'
+      : state === 'stopped'
+        ? 'text-gray-300'
+        : 'text-amber-300';
+  const action =
+    'flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gray-800 px-2 text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-50';
+  const ports = Object.entries(container.ports);
   return (
-    <div className="@container h-full rounded-lg border border-gray-700 bg-gray-800 p-4 transition-colors hover:border-gray-600">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-lg font-semibold text-white truncate">
-              {container.name}
-            </h3>
-            {container.isManaged ? (
-              <span className="px-2 py-0.5 bg-green-600 text-white text-xs rounded-full flex-shrink-0">
-                Managed
-              </span>
-            ) : (
-              <span className="px-2 py-0.5 bg-amber-600 text-white text-xs rounded-full flex-shrink-0">
-                External
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-gray-400 truncate">{container.image}</p>
-        </div>
-        <div
-          className={`flex-shrink-0 w-3 h-3 rounded-full ${getStatusColor(container.liveStatus)} ml-2`}
+    <article
+      aria-label={container.name}
+      className="flex h-full min-w-0 flex-col rounded-lg border border-gray-800 bg-gray-900 p-3 sm:p-4"
+    >
+      <div className="flex items-center gap-2 text-xs">
+        <span
+          className={`inline-flex items-center gap-1.5 font-medium ${color}`}
           title={container.liveStatus}
-        />
+        >
+          <span className="size-1.5 rounded-full bg-current" />
+          {label}
+        </span>
+        <span className="ml-auto text-gray-400">
+          {container.isManaged ? '관리 중' : '외부'}
+        </span>
       </div>
-
-      <div className="space-y-2 mb-4 text-xs sm:text-sm">
-        <div className="grid grid-cols-2 gap-2">
-          <div className="flex flex-col">
-            <span className="text-gray-400 text-xs">CPU</span>
-            <span className="font-mono text-gray-300">
+      <h3 className="mt-2 text-base font-semibold text-white [overflow-wrap:anywhere]">
+        {container.name}
+      </h3>
+      <p className="mt-0.5 text-xs text-gray-400 [overflow-wrap:anywhere]">
+        {container.image}
+      </p>
+      <div className="my-3 space-y-2 text-sm">
+        <dl className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <dt className="text-xs text-gray-400">CPU 제한</dt>
+            <dd className="text-gray-200">
               {container.resources.cpus > 0
-                ? `${container.resources.cpus} cores`
+                ? `${container.resources.cpus}코어`
                 : '무제한'}
-            </span>
+            </dd>
           </div>
-          <div className="flex flex-col">
-            <span className="text-gray-400 text-xs">Memory</span>
-            <span className="font-mono text-gray-300">
-              {container.resources.memory !== '0'
-                ? container.resources.memory
-                : '무제한'}
-            </span>
+          <div className="min-w-0">
+            <dt className="text-xs text-gray-400">메모리 제한</dt>
+            <dd className="text-gray-200 [overflow-wrap:anywhere]">
+              {container.resources.memory === '0'
+                ? '무제한'
+                : container.resources.memory}
+            </dd>
           </div>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-gray-400 font-medium text-xs">Ports</span>
-          <div className="flex flex-wrap gap-1">
-            {Object.entries(container.ports).map(([internal, external]) => (
+        </dl>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+          <span>포트</span>
+          {ports.length ? (
+            ports.map(([internal, external]) => (
               <span
                 key={internal}
-                className="px-1.5 py-0.5 bg-gray-900 text-gray-300 text-xs font-mono rounded"
+                className="rounded bg-gray-800 px-1.5 py-0.5 font-mono text-gray-200 [overflow-wrap:anywhere]"
               >
                 {external}→{internal}
               </span>
-            ))}
-          </div>
+            ))
+          ) : (
+            <span>없음</span>
+          )}
         </div>
         {container.externalAccess && (
           <div className="flex flex-col gap-1.5 mt-2 pt-2 border-t border-gray-700">
@@ -195,127 +204,148 @@ export function ContainerCard({
         )}
       </div>
 
-      {!container.isManaged && (
-        <div className="mb-3 p-2 bg-amber-900/30 border border-amber-600/50 rounded text-xs text-amber-200 flex items-center justify-between">
-          <span>외부 컨테이너 - Import하여 관리 가능</span>
-          {onImport && (
+      <div className="mt-auto flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`${container.name} 로그 보기`}
+          title="로그 보기"
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-gray-700 text-sm text-sky-200 hover:bg-gray-800"
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            setLogsOpen(true);
+          }}
+        >
+          <ScrollText size={16} /> 로그
+        </button>
+        {hasActions && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={`${container.name} 작업`}
+            title="컨테이너 작업"
+            className={`${action} min-w-20 aria-expanded:bg-blue-950 aria-expanded:text-blue-200`}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <MoreHorizontal size={17} />
+            작업
+          </button>
+        )}
+      </div>
+      {expanded && hasActions && (
+        <div
+          role="group"
+          aria-label={`${container.name} 작업 목록`}
+          className="mt-2 grid grid-cols-2 gap-2"
+        >
+          {canStop && (
+            <>
+              <button
+                type="button"
+                className={action}
+                onClick={() =>
+                  checkPermission(PERMISSIONS.DOCKER_UPDATE, () =>
+                    onStop(container.id),
+                  )
+                }
+              >
+                <Square size={15} />
+                중지
+              </button>
+              <button
+                type="button"
+                className={action}
+                onClick={handleRestart}
+                disabled={restarting}
+                aria-label={`${container.name} 재시작`}
+              >
+                <RotateCw
+                  size={15}
+                  className={restarting ? 'motion-safe:animate-spin' : ''}
+                />
+                재시작
+              </button>
+            </>
+          )}
+          {canStart && (
             <button
+              type="button"
+              className={action}
               onClick={() =>
-                checkPermission(PERMISSIONS.DOCKER_CREATE, () =>
-                  onImport(container.dockerId),
+                checkPermission(PERMISSIONS.DOCKER_UPDATE, () =>
+                  onStart(container.id),
                 )
               }
-              className="flex items-center gap-1 px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors"
             >
-              <Download size={12} />
-              Import
+              <Play size={15} />
+              시작
+            </button>
+          )}
+          {importAction && (
+            <button
+              type="button"
+              className={action}
+              onClick={() =>
+                checkPermission(PERMISSIONS.DOCKER_CREATE, () =>
+                  importAction(container.dockerId),
+                )
+              }
+            >
+              <Download size={15} />
+              가져오기
+            </button>
+          )}
+          {canProxy && (
+            <button
+              type="button"
+              className={action}
+              onClick={handleConnectProxy}
+            >
+              <Globe size={15} />
+              프록시 연결
+            </button>
+          )}
+          {canBackup && (
+            <button
+              type="button"
+              className={action}
+              title="MongoDB 백업"
+              disabled={backupState === 'loading'}
+              onClick={handleBackup}
+            >
+              <Database size={15} />
+              {backupState === 'loading' ? '백업 중' : 'DB 백업'}
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              className={`${action} text-rose-300`}
+              onClick={() =>
+                checkPermission(PERMISSIONS.DOCKER_DELETE, () =>
+                  onDelete(container),
+                )
+              }
+            >
+              <Trash2 size={15} />
+              삭제
             </button>
           )}
         </div>
       )}
-
-      {/* 버튼 글자는 화면이 아니라 카드 폭을 보고 보인다 (여러 열 배치에서 카드가 좁아지므로) */}
-      <div className="flex flex-wrap gap-2">
-        {container.liveStatus === 'running' ? (
-          <button
-            onClick={() =>
-              checkPermission(PERMISSIONS.DOCKER_UPDATE, () =>
-                onStop(container.id),
-              )
-            }
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700 transition-colors"
-            title="중지"
-          >
-            <Square size={16} />
-            <span className="hidden @[17rem]:inline">중지</span>
-          </button>
-        ) : (
-          <button
-            onClick={() =>
-              checkPermission(PERMISSIONS.DOCKER_UPDATE, () =>
-                onStart(container.id),
-              )
-            }
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
-            title="시작"
-          >
-            <Play size={16} />
-            <span className="hidden @[17rem]:inline">시작</span>
-          </button>
-        )}
-        {container.liveStatus === 'running' && (
-          <button
-            type="button"
-            onClick={handleRestart}
-            disabled={restarting}
-            className="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-500 transition-colors disabled:opacity-50"
-            title="재시작"
-            aria-label={`${container.name} 재시작`}
-          >
-            <RotateCw size={16} className={restarting ? 'animate-spin' : ''} />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setLogsOpen(true)}
-          className="px-3 py-2 bg-sky-700 text-white rounded hover:bg-sky-600 transition-colors"
-          title="로그 보기"
-          aria-label={`${container.name} 로그 보기`}
+      {canBackup && (backupState === 'error' || backupState === 'done') && (
+        <p
+          role={backupState === 'error' ? 'alert' : 'status'}
+          className={`mt-2 text-sm [overflow-wrap:anywhere] ${backupState === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}
         >
-          <ScrollText size={16} />
-        </button>
-        <button
-          onClick={handleConnectProxy}
-          className="px-3 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 transition-colors"
-          title="프록시 연결"
-        >
-          <Globe size={16} />
-        </button>
-        {hasMongo && (
-          <button
-            onClick={handleBackup}
-            disabled={backupState === 'loading'}
-            className={`px-3 py-2 rounded transition-colors flex items-center gap-1 text-xs ${
-              backupState === 'loading'
-                ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
-                : backupState === 'done'
-                  ? 'bg-green-700 text-white'
-                  : backupState === 'error'
-                    ? 'bg-red-700 text-white'
-                    : 'bg-blue-600 text-white hover:bg-blue-700'
-            }`}
-            title="MongoDB 백업"
-          >
-            <Database size={14} />
-            <span className="hidden max-w-[9rem] truncate align-bottom @[19rem]:inline-block">
-              {backupState === 'loading'
-                ? '백업중...'
-                : backupState === 'done'
-                  ? backupMsg
-                  : backupState === 'error'
-                    ? '실패'
-                    : 'DB백업'}
-            </span>
-          </button>
-        )}
-        <button
-          onClick={() =>
-            checkPermission(PERMISSIONS.DOCKER_DELETE, () =>
-              onDelete(container),
-            )
-          }
-          className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-          title="삭제"
-        >
-          <Trash2 size={16} />
-        </button>
-      </div>
+          {backupMsg}
+        </p>
+      )}
       <ContainerLogsDialog
         open={logsOpen}
         dockerId={container.dockerId}
         name={container.name}
         onClose={() => setLogsOpen(false)}
       />
-    </div>
+    </article>
   );
 }

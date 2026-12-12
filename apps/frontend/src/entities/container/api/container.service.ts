@@ -24,13 +24,17 @@ export class DockerService extends BaseApiService {
    * 전체 컨테이너를 조회한다
    * @returns 컨테이너 목록
    */
-  async listContainers(): Promise<Container[]> {
+  async listContainers(signal?: AbortSignal): Promise<Container[]> {
     try {
       const { data } = await api.get<Container[]>(
         `${this.basePath}/containers`,
+        { signal, timeout: 15_000 },
       );
+      if (!Array.isArray(data))
+        throw new Error('컨테이너 응답 형식이 올바르지 않습니다.');
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('DockerService', 'listContainers', error);
       this.handleError(error, 'Failed to load containers');
     }
