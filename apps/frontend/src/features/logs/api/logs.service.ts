@@ -1,5 +1,6 @@
 import { api } from '@/shared/api/client';
 import { API_URL } from '@/shared/config';
+import { LIVE_SOURCE_ID } from '../lib/logs.constants';
 import type {
   DockerContainer,
   DockerLogArchiveSource,
@@ -12,51 +13,77 @@ interface Pm2LogsResponse {
   error: string[];
 }
 
-interface LogsResponse {
-  logs?: string[];
+function linesFrom(data: { logs?: unknown }): string[] {
+  if (
+    !Array.isArray(data.logs) ||
+    data.logs.some((line) => typeof line !== 'string')
+  ) {
+    throw new Error('로그 응답 형식이 올바르지 않습니다.');
+  }
+  return data.logs;
 }
 
 export const logsService = {
-  async listDockerContainers(): Promise<DockerContainer[]> {
+  async listDockerContainers(signal?: AbortSignal): Promise<DockerContainer[]> {
     const { data } = await api.get<DockerContainer[]>(
       '/logs/docker/containers',
+      { signal, timeout: 15_000 },
     );
     return data;
   },
 
   async listArchiveSources(
     containerId: string,
+    signal?: AbortSignal,
   ): Promise<DockerLogArchiveSource[]> {
     const { data } = await api.get<{ items?: DockerLogArchiveSource[] }>(
       '/logs/docker/archive/sources',
-      { params: { containerId } },
+      { params: { containerId }, signal, timeout: 15_000 },
     );
-    return data.items ?? [];
+    if (!Array.isArray(data.items))
+      throw new Error('보관 목록 형식이 올바르지 않습니다.');
+    return data.items;
   },
 
-  async getPm2Logs(lines: LogLineCount): Promise<Pm2LogsResponse> {
+  async getPm2Logs(
+    lines: LogLineCount,
+    signal?: AbortSignal,
+  ): Promise<Pm2LogsResponse> {
     const { data } = await api.get<Pm2LogsResponse>('/logs/pm2', {
       params: { lines },
+      signal,
+      timeout: 30_000,
     });
     return data;
   },
 
-  async getLogs(type: Exclude<LogType, 'docker'>, lines: LogLineCount) {
-    const { data } = await api.get<LogsResponse>('/logs', {
+  async getLogs(
+    type: Exclude<LogType, 'docker'>,
+    lines: LogLineCount,
+    signal?: AbortSignal,
+  ) {
+    const { data } = await api.get<{ logs?: unknown }>('/logs', {
       params: { type, lines },
+      signal,
+      timeout: 30_000,
     });
-    return data.logs ?? [];
+    return linesFrom(data);
   },
 
   async getDockerLogs(
     params: URLSearchParams,
     sourceId: string,
+    signal?: AbortSignal,
   ): Promise<string[]> {
-    const endpoint = sourceId === 'live' ? '/logs' : '/logs/docker/archive';
-    const { data } = await api.get<LogsResponse>(
-      `${endpoint}?${params.toString()}`,
+    const live = sourceId === LIVE_SOURCE_ID;
+    const query = new URLSearchParams(params);
+    if (live) query.set('type', 'docker');
+    else query.set('sourceId', sourceId);
+    const { data } = await api.get<{ logs?: unknown }>(
+      live ? '/logs' : '/logs/docker/archive',
+      { params: query, signal, timeout: 60_000 },
     );
-    return data.logs ?? [];
+    return linesFrom(data);
   },
 
   createDockerStreamUrl(params: URLSearchParams): string {
