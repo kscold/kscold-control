@@ -1,92 +1,137 @@
-import type { Mock } from 'vitest';
 import * as os from 'os';
 import { ShellOsMetricsRepository } from '@/system/infrastructure/repositories/shell-os-metrics.repository';
 
-vi.mock('os', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('os')>();
-  return { ...actual, cpus: vi.fn(actual.cpus) };
+const { docker, statfs } = vi.hoisted(() => ({
+  docker: vi.fn<() => Promise<{ stdout: string }>>(),
+  statfs:
+    vi.fn<() => Promise<{ blocks: number; bsize: number; bavail: number }>>(),
+}));
+
+vi.mock('child_process', async (original) => {
+  const { promisify } = await import('util');
+  return {
+    ...(await original<typeof import('child_process')>()),
+    execFile: Object.assign(vi.fn(), { [promisify.custom]: docker }),
+  };
+});
+
+vi.mock('fs/promises', async (original) => ({
+  ...(await original<typeof import('fs/promises')>()),
+  statfs,
+}));
+
+vi.mock('os', async (original) => {
+  const actual = await original<typeof import('os')>();
+  return { ...actual, cpus: vi.fn(actual.cpus), platform: () => 'linux' };
+});
+
+const usage = (size: string) => ({
+  stdout: ['Images', 'Containers', 'Local Volumes', 'Build Cache']
+    .map((Type) =>
+      JSON.stringify({
+        Type,
+        Size: size,
+        Active: '0',
+        TotalCount: '1',
+        Reclaimable: '0B',
+      }),
+    )
+    .join('\n'),
 });
 
 describe('ShellOsMetricsRepository', () => {
-  it('디스크 수집 실패 시 마지막 성공값을 stale 상태로 반환한다', async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    docker.mockReset().mockResolvedValue(usage('1MB'));
+    statfs
+      .mockReset()
+      .mockResolvedValue({ blocks: 100, bsize: 1024 ** 2, bavail: 30 });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('첫 엔진 수집이 실패해도 실제 디스크를 보여주고 미수집 상태를 유지한다', async () => {
+    docker.mockRejectedValueOnce(new Error('no engine'));
     const repository = new ShellOsMetricsRepository();
-    const now = Date.now();
+    const first = await repository.getDiskInfo();
+    const next = await repository.getDiskInfo();
 
-    (repository as any).diskCache = {
-      timestamp: now - 181_000,
-      data: {
-        diskInfo: {
-          total: 100,
-          used: 70,
-          available: 30,
-          usedPercent: 70,
-        },
-        diskBreakdown: {
-          docker: 20,
-          applications: 10,
-          other: 40,
-          dockerUsage: {
-            total: 15,
-            reclaimable: 5,
-            storageLabel: 'Colima VM',
-            storagePath: '/Users/test/.colima',
-            storagePathSize: 20,
-            lastCollectedAt: now - 181_000,
-            collectionState: 'fresh',
-            warning: null,
-            images: { size: 1, reclaimable: 1, active: 1, totalCount: 1 },
-            containers: { size: 1, reclaimable: 0, active: 1, totalCount: 1 },
-            volumes: { size: 1, reclaimable: 0, active: 1, totalCount: 1 },
-            buildCache: { size: 1, reclaimable: 0, active: 1, totalCount: 1 },
-          },
-        },
+    expect(first.usedPercent).toBe(70);
+    expect(first.breakdown.dockerUsage).toMatchObject({
+      collectionState: 'unavailable',
+      lastCollectedAt: null,
+      warning: expect.stringContaining('Docker'),
+    });
+    expect(next.breakdown.dockerUsage).toEqual(first.breakdown.dockerUsage);
+    expect(docker).toHaveBeenCalledTimes(1);
+  });
+
+  it('디스크 자체를 처음 읽지 못하면 엔진 수집도 성공으로 표시하지 않는다', async () => {
+    statfs.mockRejectedValueOnce(new Error('unavailable'));
+    const repository = new ShellOsMetricsRepository();
+    const first = await repository.getDiskInfo();
+    expect(first.total).toBe(0);
+    expect(first.breakdown.dockerUsage).toMatchObject({
+      collectionState: 'unavailable',
+      lastCollectedAt: null,
+    });
+  });
+
+  it('불완전한 엔진 응답은 마지막 정상 시각과 값을 보존하고 다음 수집에서 복구한다', async () => {
+    const repository = new ShellOsMetricsRepository();
+    const initialTime = Date.now();
+    const first = await repository.getDiskInfo();
+    expect(first.breakdown.dockerUsage.total).toBe(4 * 1024 ** 2);
+    docker.mockResolvedValueOnce({ stdout: '' });
+    statfs.mockResolvedValueOnce({ blocks: 100, bsize: 1024 ** 2, bavail: 10 });
+    vi.setSystemTime(initialTime + 61_000);
+    await repository.getDiskInfo();
+    await vi.waitFor(
+      async () => {
+        const next = await repository.getDiskInfo();
+        expect(next.usedPercent).toBe(90);
+        expect(next.breakdown.dockerUsage).toMatchObject({
+          collectionState: 'stale',
+          lastCollectedAt: initialTime,
+          total: 4 * 1024 ** 2,
+          warning: expect.stringContaining('Docker'),
+        });
       },
-    };
+      { timeout: 350 },
+    );
+    docker.mockResolvedValueOnce(usage('0B'));
+    vi.setSystemTime(initialTime + 122_000);
+    await repository.getDiskInfo();
+    await vi.waitFor(async () => {
+      const latest = await repository.getDiskInfo();
+      expect(latest.breakdown.dockerUsage).toMatchObject({
+        total: 0,
+        collectionState: 'fresh',
+        lastCollectedAt: initialTime + 122_000,
+        warning: null,
+      });
+    });
+  });
 
-    (
-      vi.spyOn(
-        repository as never,
-        'getDockerStorageUsage' as never,
-      ) as unknown as Mock
-    ).mockRejectedValue(new Error('docker unavailable'));
+  it('재측정이 끝나지 않아도 지난 값을 바로 주고 중복 측정하지 않는다', async () => {
+    const repository = new ShellOsMetricsRepository();
+    const first = await repository.getDiskInfo();
+    docker.mockReturnValueOnce(new Promise(() => {}));
+    vi.setSystemTime(Date.now() + 61_000);
+    expect(await repository.getDiskInfo()).toEqual(first);
+    vi.setSystemTime(Date.now() + 120_000);
+    const stale = await repository.getDiskInfo();
 
-    const result = await repository.getDiskInfo();
-
-    expect(result.used).toBe(70);
-    expect(result.breakdown.dockerUsage.collectionState).toBe('stale');
-    expect(result.breakdown.dockerUsage.warning).toBe(
+    expect(stale.usedPercent).toBe(70);
+    expect(stale.breakdown.dockerUsage.collectionState).toBe('stale');
+    expect(stale.breakdown.dockerUsage.warning).toBe(
       '최근 수집값을 유지하고 있습니다.',
     );
+    expect(docker).toHaveBeenCalledTimes(2);
   });
-  it('지난 값이 있으면 기다리지 않고 바로 주고, 다시 재기는 한 번만 한다', async () => {
-    const repository = new ShellOsMetricsRepository();
-    const cached = {
-      timestamp: Date.now() - 61_000,
-      data: {
-        diskInfo: { total: 100, used: 30, available: 70, usedPercent: 30 },
-        diskBreakdown: {
-          docker: 0,
-          applications: 0,
-          other: 30,
-          dockerUsage: {},
-        },
-      },
-    };
-    (repository as any).diskCache = cached;
-    // 다시 재는 작업이 끝나지 않아도 응답이 나와야 한다.
-    const collect = (
-      vi.spyOn(
-        repository as never,
-        'collectDiskInfo' as never,
-      ) as unknown as Mock
-    ).mockReturnValue(new Promise(() => {}));
 
-    const first = await repository.getDiskInfo();
-    await repository.getDiskInfo();
-
-    expect(first.used).toBe(30);
-    expect(collect).toHaveBeenCalledTimes(1);
-  });
   it('처음 재도 그 사이 쓴 만큼 CPU 사용률을 낸다 (0% 고정 아님)', async () => {
     const cpu = (user: number, idle: number) => ({
       model: 'm',

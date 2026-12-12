@@ -236,6 +236,54 @@ for (const viewport of sizes) {
   });
 }
 
+for (const width of [320, 1440]) {
+  test(`엔진 미수집, 이전 값과 재수집 결과를 구분한다 (${width})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const data = structuredClone(info);
+    const { dockerUsage } = data.disk.breakdown;
+    Object.assign(dockerUsage, {
+      collectionState: 'unavailable',
+      lastCollectedAt: null,
+      total: 0,
+      reclaimable: 0,
+      warning: 'Docker 엔진 사용량을 수집하지 못했습니다.',
+    });
+    await openDashboard(page, data);
+    const table = page.getByRole('table', {
+      name: 'Docker 저장소 항목별 사용량',
+    });
+    const refresh = page.getByRole('button', { name: '대시보드 새로고침' });
+    await expect(page.getByText('65.0% 사용')).toBeVisible();
+    await expect(
+      page.getByText('Docker 엔진 사용량을 수집하지 못했습니다.'),
+    ).toBeVisible();
+    await expect(page.getByText('재확보 가능')).toHaveCount(0);
+    await expect(page.getByText('저장 경로 기준 Docker')).toHaveCount(0);
+    await expect(table).toHaveCount(0);
+    await expectNoOverflow(page);
+
+    Object.assign(dockerUsage, info.disk.breakdown.dockerUsage, {
+      collectionState: 'stale',
+      warning: '마지막 수집값을 표시합니다.',
+    });
+    await refresh.click();
+    await expect(page.getByText('마지막 수집값을 표시합니다.')).toBeVisible();
+    await expect(page.getByText('엔진 내부 Docker · 이전 값')).toBeVisible();
+    await expect(table).toBeVisible();
+    await expectNoOverflow(page);
+
+    Object.assign(dockerUsage, info.disk.breakdown.dockerUsage);
+    await refresh.click();
+    await expect(
+      page.getByText('엔진 내부 Docker', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('마지막 수집값을 표시합니다.')).toHaveCount(0);
+    await expect(table).toBeVisible();
+  });
+}
+
 test('디스크 용량을 수집하지 못했을 때 0% 사용으로 안내하지 않는다', async ({
   page,
 }) => {
