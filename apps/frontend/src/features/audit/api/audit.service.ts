@@ -74,13 +74,21 @@ class AuditService extends BaseApiService {
   }
 
   async getFeed(
-    params: AuditQueryParams & { view: AuditFeedView },
+    params: AuditQueryParams & { view: AuditFeedView; signal?: AbortSignal },
   ): Promise<AuditFeed> {
     const query = this.buildQuery(params);
     query.set('view', params.view);
     const response = await api.get<AuditFeed>(
       `${this.basePath}/feed?${query.toString()}`,
+      { signal: params.signal, timeout: 30_000 },
     );
+    if (
+      !Array.isArray(response.data.items) ||
+      !response.data.counts ||
+      typeof response.data.hasMore !== 'boolean'
+    ) {
+      throw new Error('운영 기록 형식이 올바르지 않습니다.');
+    }
     return response.data;
   }
 
@@ -98,7 +106,17 @@ class AuditService extends BaseApiService {
     const suffix = query.toString() ? `?${query.toString()}` : '';
     const response = await api.get<{ item: AuditExportPayload }>(
       `${this.basePath}/export${suffix}`,
+      { timeout: 60_000 },
     );
+    const { item } = response.data;
+    if (
+      !item ||
+      !Array.isArray(item.items) ||
+      item.total !== item.items.length ||
+      !normalizeDate(item.exportedAt)
+    ) {
+      throw new Error('내보낼 기록 형식이 올바르지 않습니다.');
+    }
     return response.data.item;
   }
 }

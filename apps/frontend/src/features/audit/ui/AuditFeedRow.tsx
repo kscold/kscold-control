@@ -16,8 +16,11 @@ export function AuditFeedRow({ item, now, onOpen }: AuditFeedRowProps) {
     <li>
       <button
         type="button"
-        onClick={() => onOpen(item)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-800/40 active:bg-gray-800/60"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          onOpen(item);
+        }}
+        className="flex w-full items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4 text-left transition-colors hover:bg-gray-800/40 active:bg-gray-800/60"
       >
         <span className="relative">
           <AuditDomainIcon domain={event.domain} />
@@ -29,15 +32,11 @@ export function AuditFeedRow({ item, now, onOpen }: AuditFeedRowProps) {
           ) : null}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-[15px] leading-snug text-gray-100">
+          <span className="line-clamp-3 [overflow-wrap:anywhere] text-[15px] leading-snug text-gray-100">
             {event.summary}
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-gray-500">
-            <span
-              className={
-                item.kind === 'system' ? 'text-gray-500' : 'text-gray-400'
-              }
-            >
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-gray-400">
+            <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
               {formatActor(item)}
             </span>
             <span aria-hidden>·</span>
