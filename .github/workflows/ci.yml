@@ -49,6 +49,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Typecheck all apps
+        run: pnpm -r typecheck
+
       - name: Check architecture boundaries
         run: pnpm check:architecture
 

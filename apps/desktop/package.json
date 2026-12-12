@@ -12,6 +12,7 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-wizard.mjs",
+    "typecheck": "tsc --noEmit",
     "start": "pnpm build && electron .",
     "test": "vitest run",
     "bundle:control": "node scripts/prepare-control-bundle.mjs",

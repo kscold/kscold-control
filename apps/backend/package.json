@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
+    "typecheck": "tsc --noEmit --incremental false",
     "start": "node dist/main",
     "start:prod": "NODE_ENV=production node dist/main",
     "format": "prettier --write \"{src,test}/**/*.ts\"",
