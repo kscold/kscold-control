@@ -18,24 +18,20 @@ export interface NginxCommandResult {
   output: string;
 }
 
-/**
- * 사이트 생성·수정 응답
- * 저장된 사이트 정보에 자동 실행된 설정 테스트 결과(testResult)가 함께 담긴다.
- */
-export interface NginxSiteMutationResult extends NginxSite {
+export interface NginxSiteApplyResult {
   testResult: NginxCommandResult;
+  // 구버전 서버는 리로드에 실패해도 설정 검사 결과만 보낸다.
+  reloadSucceeded?: boolean | null;
 }
 
-/** 사이트 삭제 응답 — 삭제 성공 여부와 삭제 후 설정 테스트 결과 */
-export interface NginxSiteDeleteResult {
+export type NginxSiteMutationResult = NginxSite & NginxSiteApplyResult;
+
+export interface NginxSiteDeleteResult extends NginxSiteApplyResult {
   success: boolean;
-  testResult: NginxCommandResult;
 }
 
-/** 사이트 활성/비활성 토글 응답 — 토글 후 상태와 설정 테스트 결과 */
-export interface NginxSiteToggleResult {
+export interface NginxSiteToggleResult extends NginxSiteApplyResult {
   enabled: boolean;
-  testResult: NginxCommandResult;
 }
 
 export interface UpstreamOption {

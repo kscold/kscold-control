@@ -22,6 +22,11 @@ export interface NginxSiteConfiguration {
   websocket: boolean;
 }
 
+export interface NginxSiteApplyResult {
+  testResult: { success: boolean; output: string };
+  reloadSucceeded: boolean | null;
+}
+
 export interface CertInfo {
   domain: string;
   exists: boolean;
