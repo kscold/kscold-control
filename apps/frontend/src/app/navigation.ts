@@ -150,18 +150,30 @@ export function visibleNavigation(user: AuthUser | null, preview: boolean) {
 }
 
 export const MAX_TABS = 4;
-const defaults = ['/', '/terminal', '/docker', '/security'];
+const defaults: NavigationItem['to'][] = [
+  '/',
+  '/terminal',
+  '/docker',
+  '/security',
+  '/uptime',
+  '/logs',
+  '/audit',
+  '/repository',
+  '/backups',
+];
 
 export function resolveMobileTabs(items: NavigationItem[], saved: unknown) {
-  if (Array.isArray(saved)) {
+  function select(paths: unknown[]) {
     const selected: NavigationItem[] = [];
-    for (const path of new Set(saved)) {
+    for (const path of new Set(paths)) {
       const item = items.find((item) => item.to === path);
       if (item) selected.push(item);
       if (selected.length === MAX_TABS) break;
     }
-    if (selected.length) return selected;
+    return selected;
   }
-  const primary = items.filter((item) => defaults.includes(item.to));
-  return primary.length ? primary : items.slice(0, MAX_TABS);
+
+  const preferred = Array.isArray(saved) ? select(saved) : [];
+  if (preferred.length) return preferred;
+  return select([...defaults, ...items.map((item) => item.to)]);
 }

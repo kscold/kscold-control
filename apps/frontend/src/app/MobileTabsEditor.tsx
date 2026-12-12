@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, RotateCcw } from 'lucide-react';
 import { Dialog, dialogButtonClass, FormError } from '@/shared/ui';
 import { MAX_TABS, resolveMobileTabs, type NavigationItem } from './navigation';
 
@@ -18,10 +18,23 @@ export function MobileTabsEditor({
 }: MobileTabsEditorProps) {
   const [chosen, setChosen] = useState<NavigationItem[] | null>(tabs);
   const [failed, setFailed] = useState(false);
-  // 누르는 도중에 위치가 바뀌지 않도록 편집을 열 때의 선택 순서를 유지한다.
-  const ordered = [...tabs, ...items.filter((item) => !tabs.includes(item))];
-  const selected = chosen ?? resolveMobileTabs(items, null);
+  const selected =
+    chosen?.filter((item) => items.includes(item)) ??
+    resolveMobileTabs(items, null);
+  const ordered = [
+    ...selected,
+    ...items.filter((item) => !selected.includes(item)),
+  ];
   const paths = selected.map((item) => item.to);
+
+  function move(index: number, offset: -1 | 1) {
+    const next = index + offset;
+    if (next < 0 || next >= selected.length) return;
+    const updated = [...selected];
+    [updated[next], updated[index]] = [updated[index], updated[next]];
+    setChosen(updated);
+  }
+
   const save = () => {
     try {
       onSave(chosen === null ? null : paths);
@@ -56,8 +69,13 @@ export function MobileTabsEditor({
       }
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-sm text-gray-300">
-        <p role="status">
-          선택 {paths.length} / {MAX_TABS}
+        <p
+          role="status"
+          aria-label={
+            '하단 메뉴 순서: ' + selected.map((item) => item.label).join(', ')
+          }
+        >
+          선택 {paths.length} / {Math.min(items.length, MAX_TABS)}
         </p>
         <button
           type="button"
@@ -73,33 +91,61 @@ export function MobileTabsEditor({
           const checked = order >= 0;
           const disabled = !checked && paths.length >= MAX_TABS;
           return (
-            <label
+            <div
               key={item.to}
-              className={`flex min-h-11 items-center gap-1.5 rounded-lg border px-2 text-xs sm:text-sm ${checked ? 'border-blue-400 bg-blue-950/60 text-blue-100' : 'border-gray-700 text-gray-300'} ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
+              className={`flex min-h-11 min-w-0 items-center rounded-lg border text-xs sm:text-sm ${checked ? 'col-span-2 border-blue-400/70 bg-blue-950/60 text-blue-100' : 'border-gray-700 text-gray-300'} ${disabled ? 'opacity-60' : ''}`}
             >
-              <input
-                type="checkbox"
-                checked={checked}
-                disabled={disabled}
-                className="size-4 shrink-0 accent-blue-500"
-                onChange={() =>
-                  setChosen(
-                    checked
-                      ? selected.filter((tab) => tab.to !== item.to)
-                      : [...selected, item],
-                  )
-                }
-              />
-              {item.label}
-              {checked && (
-                <span
-                  aria-hidden="true"
-                  className="ml-auto font-semibold text-blue-300"
-                >
-                  {order + 1}
-                </span>
+              <label
+                className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 ${disabled ? '' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled}
+                  className="size-4 shrink-0 accent-blue-500"
+                  onChange={() =>
+                    setChosen(
+                      checked
+                        ? selected.filter((tab) => tab.to !== item.to)
+                        : [...selected, item],
+                    )
+                  }
+                />
+                {checked && (
+                  <span
+                    aria-hidden="true"
+                    className="font-semibold text-blue-300"
+                  >
+                    {order + 1}
+                  </span>
+                )}
+                {item.label}
+              </label>
+              {checked && selected.length > 1 && (
+                <div className="flex shrink-0">
+                  <button
+                    type="button"
+                    aria-label={item.label + ' 위로'}
+                    title="위로 이동"
+                    aria-disabled={order === 0}
+                    onClick={() => move(order, -1)}
+                    className="grid size-11 place-items-center rounded-lg text-blue-200 hover:bg-gray-800 aria-disabled:opacity-30"
+                  >
+                    <ArrowUp size={17} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={item.label + ' 아래로'}
+                    title="아래로 이동"
+                    aria-disabled={order === paths.length - 1}
+                    onClick={() => move(order, 1)}
+                    className="grid size-11 place-items-center rounded-lg text-blue-200 hover:bg-gray-800 aria-disabled:opacity-30"
+                  >
+                    <ArrowDown size={17} />
+                  </button>
+                </div>
               )}
-            </label>
+            </div>
           );
         })}
       </div>
