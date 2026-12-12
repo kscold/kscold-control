@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { FileTreeNode } from '@/entities/project';
 import { formatBytes } from '@/shared/lib';
-import { RepositorySearch } from './RepositorySearch';
+import { SearchField } from '@/shared/ui/SearchField';
 
 interface FileTreeViewProps {
   tree: FileTreeNode;
@@ -60,8 +60,9 @@ export function FileTreeView({
   return (
     <>
       <div className="shrink-0 p-2">
-        <RepositorySearch
+        <SearchField
           label="파일 경로 검색"
+          clearLabel="파일 경로 검색 지우기"
           value={query}
           onChange={(value) => {
             setQuery(value);

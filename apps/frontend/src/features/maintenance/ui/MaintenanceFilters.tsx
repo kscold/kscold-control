@@ -1,5 +1,6 @@
+import { SearchField } from '@/shared/ui/SearchField';
 import type { ReactNode, RefObject } from 'react';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 
 interface MaintenanceFiltersProps {
   searchRef: RefObject<HTMLInputElement>;
@@ -18,42 +19,16 @@ export function MaintenanceFilters({
   onQueryChange,
   children,
 }: MaintenanceFiltersProps) {
-  function clearSearch() {
-    onQueryChange('');
-    searchRef.current?.focus();
-  }
-
   return (
     <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_9rem]">
-      <div className="relative col-span-2 flex items-center sm:col-span-1">
-        <Search
-          size={16}
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 text-gray-400"
-        />
-        <input
-          ref={searchRef}
-          type="search"
-          aria-label={label}
+      <div className="col-span-2 min-w-0 sm:col-span-1">
+        <SearchField
+          label={label}
           placeholder={placeholder}
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !e.nativeEvent.isComposing) clearSearch();
-          }}
-          className="min-h-11 w-full min-w-0 rounded-lg border border-gray-700 bg-gray-900 pl-9 pr-11 text-base text-white placeholder:text-gray-400 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+          onChange={onQueryChange}
+          inputRef={searchRef}
         />
-        {query && (
-          <button
-            type="button"
-            title="검색어 지우기"
-            aria-label="검색어 지우기"
-            className="absolute right-0 grid size-11 place-items-center text-gray-400 hover:text-white"
-            onClick={clearSearch}
-          >
-            <X size={16} />
-          </button>
-        )}
       </div>
 
       {children}

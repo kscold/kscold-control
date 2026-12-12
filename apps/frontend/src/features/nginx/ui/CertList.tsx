@@ -1,5 +1,6 @@
+import { SearchField } from '@/shared/ui/SearchField';
 import { useRef, useState } from 'react';
-import { CalendarClock, Lock, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { CalendarClock, Lock, Plus, RefreshCw } from 'lucide-react';
 import { formatFullDateTime } from '@/shared/lib';
 import {
   certificateStatus,
@@ -145,9 +146,9 @@ export function CertList({
       ),
   );
   const refreshing = loading || renewal.loading;
-  function reset(clearFilter = false) {
+  function reset() {
     setSearch('');
-    if (clearFilter) setFilter('all');
+    setFilter('all');
     input.current?.focus();
   }
 
@@ -217,35 +218,13 @@ export function CertList({
       {data && data.length > 0 && (
         <>
           <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
-            <div className="relative flex items-center">
-              <Search
-                size={16}
-                className="pointer-events-none absolute left-3 text-gray-400"
-              />
-              <input
-                type="search"
-                ref={input}
-                aria-label="인증서 검색"
-                placeholder="도메인 또는 발급자"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape' && !e.nativeEvent.isComposing) reset();
-                }}
-                className="h-11 w-full min-w-0 rounded-lg border border-gray-700 bg-gray-900 pl-9 pr-11 text-base text-white sm:text-sm [&::-webkit-search-cancel-button]:hidden"
-              />
-              {search && (
-                <button
-                  type="button"
-                  title="검색어 지우기"
-                  aria-label="검색어 지우기"
-                  className="absolute right-0 grid size-11 place-items-center text-gray-400 hover:text-white"
-                  onClick={() => reset()}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
+            <SearchField
+              label="인증서 검색"
+              placeholder="도메인 또는 발급자"
+              value={search}
+              onChange={setSearch}
+              inputRef={input}
+            />
             <select
               aria-label="인증서 상태"
               className="h-11 rounded-lg border border-gray-700 bg-gray-900 px-3 text-sm text-white"
@@ -265,7 +244,7 @@ export function CertList({
               <p className="text-gray-400">조건에 맞는 인증서가 없습니다.</p>
               <button
                 type="button"
-                onClick={() => reset(true)}
+                onClick={reset}
                 className="min-h-11 px-3 text-sky-300 hover:underline"
               >
                 필터 초기화

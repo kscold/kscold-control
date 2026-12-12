@@ -1,4 +1,5 @@
-import { RotateCcw, Search } from 'lucide-react';
+import { SearchField } from '@/shared/ui/SearchField';
+import { RotateCcw } from 'lucide-react';
 import {
   states,
   type Ownership,
@@ -56,21 +57,13 @@ export function DockerContainerFilters({
         ))}
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <label className="relative min-w-0 flex-1">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-3.5 text-gray-400"
-          />
-          <input
-            type="search"
-            value={query}
-            aria-label="컨테이너 검색"
-            placeholder="검색"
-            title="이름, 이미지, 스택, 포트 검색"
-            className={`${field} pl-9 pr-2`}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </label>
+        <SearchField
+          label="컨테이너 검색"
+          placeholder="검색"
+          title="이름, 이미지, 스택, 포트 검색"
+          value={query}
+          onChange={onSearch}
+        />
         <select
           aria-label="실행 상태"
           value={status}

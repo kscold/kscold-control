@@ -1,6 +1,7 @@
+import { SearchField } from '@/shared/ui/SearchField';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { useAuthStore, useModalStore } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
 import { SkeletonBlock } from '@/shared/ui/SkeletonBlock';
@@ -84,17 +85,12 @@ export function ServiceMonitorsView() {
         </div>
         {rows.length > 0 && (
           <div className="order-last flex w-full items-center gap-2 lg:order-none lg:w-1/2 lg:max-w-lg">
-            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 text-gray-400 focus-within:border-blue-400">
-              <Search size={16} className="shrink-0" />
-              <input
-                type="search"
-                aria-label="서비스 이름 또는 주소"
-                placeholder="이름 또는 주소"
-                className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-gray-400 md:text-sm"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </label>
+            <SearchField
+              label="서비스 이름 또는 주소"
+              placeholder="이름 또는 주소"
+              value={query}
+              onChange={setQuery}
+            />
             <select
               aria-label="상태"
               value={filter}

@@ -107,7 +107,10 @@ describe('ServiceMonitorsView', () => {
     const input = screen.getByRole('searchbox');
     await user.type(input, 'API.Example');
     expect(screen.getByRole('article')).toHaveTextContent('결제');
-    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
     await user.type(input, '결제');
     expect(screen.getAllByRole('article')).toHaveLength(1);
     await user.type(input, 'x');

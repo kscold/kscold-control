@@ -77,6 +77,16 @@ for (const viewport of sizes) {
       await search.fill('3210');
       await expect(page.getByRole('article')).toHaveCount(1);
       await expect(page.getByRole('article')).toContainText(first);
+      const clear = page.getByRole('button', { name: '검색어 지우기' });
+      await expect(clear).toBeInViewport();
+      expect(
+        await clear.evaluate((el) => el.clientHeight),
+      ).toBeGreaterThanOrEqual(40);
+      await clear.click();
+      await expect(search).toHaveValue('');
+      await expect(search).toBeFocused();
+      await search.fill('3210');
+      await expect(page.getByRole('article')).toHaveCount(1);
       await expect(
         page.getByRole('button', { name: /스택 재시작/ }),
       ).toHaveCount(0);

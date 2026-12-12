@@ -1,5 +1,6 @@
-import { useRef, type KeyboardEvent } from 'react';
-import { RotateCcw, Search, X } from 'lucide-react';
+import { SearchField } from '@/shared/ui/SearchField';
+import type { KeyboardEvent } from 'react';
+import { RotateCcw } from 'lucide-react';
 import {
   AUDIT_DOMAIN_LABEL,
   AUDIT_PERIOD_LABEL,
@@ -35,7 +36,6 @@ export function AuditFeedFilters({
   state: State;
   panelId: string;
 }) {
-  const search = useRef<HTMLInputElement>(null);
   const changeTab = (
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -105,34 +105,13 @@ export function AuditFeedFilters({
         })}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_8.5rem_auto]">
-        <div className="relative col-span-full min-w-0 sm:col-span-1">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-3.5 text-gray-400"
-          />
-          <input
-            ref={search}
-            type="search"
-            value={state.searchInput}
-            aria-label="기록 검색"
+        <div className="col-span-full min-w-0 sm:col-span-1">
+          <SearchField
+            label="기록 검색"
             placeholder="이름, 대상, 내용 검색"
-            onChange={(event) => state.setSearchInput(event.target.value)}
-            className={`${input} pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden`}
+            value={state.searchInput}
+            onChange={state.setSearchInput}
           />
-          {state.searchInput && (
-            <button
-              type="button"
-              className={`absolute top-0 right-0 ${iconButton}`}
-              aria-label="검색어 지우기"
-              title="검색어 지우기"
-              onClick={() => {
-                state.setSearchInput('');
-                search.current?.focus();
-              }}
-            >
-              <X size={17} />
-            </button>
-          )}
         </div>
         <select
           aria-label="조회 기간"
