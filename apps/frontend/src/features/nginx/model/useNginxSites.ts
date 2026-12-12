@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useModalStore } from '@/shared/model';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { nginxService } from '../api/nginx.service';
 import type {
   NginxSite,
@@ -11,36 +12,23 @@ import { emptyForm } from '../model/nginx.types';
 
 type ProxyDns =
   | { state: 'idle' | 'loading' | 'failed' }
-  | { state: 'ready'; results: Record<string, DnsCheckResult> };
+  | {
+      state: 'ready';
+      sites: NginxSite[];
+      results: Record<string, DnsCheckResult>;
+    };
+
+const fetchSites = (signal: AbortSignal) => nginxService.listSites(signal);
 
 export function useNginxSites() {
-  const [sites, setSites] = useState<NginxSite[]>([]);
-  const [loading, setLoading] = useState(true);
+  const sites = usePollingResource(fetchSites, null);
   const [showModal, setShowModal] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
   const [form, setForm] = useState<CreateNginxSiteDto>(emptyForm);
   const [upstreamOptions, setUpstreamOptions] = useState<UpstreamOption[]>([]);
   const [proxyDns, setProxyDns] = useState<ProxyDns>({ state: 'idle' });
 
-  const [loadError, setLoadError] = useState<string | null>(null);
   const { showAlert, showConfirm } = useModalStore();
-
-  const loadSites = async () => {
-    try {
-      setLoading(true);
-      const data = await nginxService.listSites();
-      setSites(data);
-      setLoadError(null);
-    } catch (e) {
-      console.error(e);
-      // 빈 목록으로 두면 사이트가 없는 것처럼 보인다
-      setLoadError(
-        e instanceof Error ? e.message : '사이트 목록을 불러오지 못했습니다.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const loadUpstreams = async () => {
     try {
@@ -95,8 +83,8 @@ export function useNginxSites() {
         }
       }
       setShowModal(false);
-      await loadSites();
-    } catch (e: any) {
+      await sites.reload();
+    } catch (e) {
       showAlert(
         e instanceof Error ? e.message : '저장 중 오류가 발생했습니다.',
       );
@@ -108,7 +96,7 @@ export function useNginxSites() {
       `"${site.domain}" 사이트를 삭제하시겠습니까?`,
       async () => {
         await nginxService.deleteSite(site.name);
-        await loadSites();
+        await sites.reload();
       },
       '삭제',
     );
@@ -116,15 +104,17 @@ export function useNginxSites() {
 
   const handleToggle = async (site: NginxSite) => {
     await nginxService.toggleSite(site.name);
-    await loadSites();
+    await sites.reload();
   };
 
   const loadProxyDnsStatus = async () => {
+    if (!sites.data) return;
     setProxyDns({ state: 'loading' });
     try {
       const data = await nginxService.verifyAllDns();
       setProxyDns({
         state: 'ready',
+        sites: sites.data,
         results: Object.fromEntries(
           data.map((result) => [result.domain, result]),
         ),
@@ -140,8 +130,6 @@ export function useNginxSites() {
 
   return {
     sites,
-    loading,
-    loadError,
     showModal,
     setShowModal,
     editingName,
@@ -150,10 +138,15 @@ export function useNginxSites() {
     setForm,
     upstreamOptions,
     allUpstreams,
-    proxyDnsStatus: proxyDns.state === 'ready' ? proxyDns.results : {},
+    // 같은 도메인의 연결 대상이 바뀌면 이전 DNS 결과로 발급을 안내하지 않는다.
+    proxyDnsStatus:
+      proxyDns.state === 'ready' &&
+      proxyDns.sites === sites.data &&
+      !sites.failed
+        ? proxyDns.results
+        : {},
     proxyDnsLoading: proxyDns.state === 'loading',
     proxyDnsFailed: proxyDns.state === 'failed',
-    loadSites,
     loadUpstreams,
     openCreate,
     openEdit,
