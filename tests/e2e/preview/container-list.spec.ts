@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const first = 'catalog-demo-preview-long-name-for-small-phones';
 const list = Array.from({ length: 24 }, (_, i) => ({

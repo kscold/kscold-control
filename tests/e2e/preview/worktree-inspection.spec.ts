@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const ts = (minutes: number) =>
   new Date(Date.UTC(2026, 8, 10) - minutes * 60_000).toISOString();

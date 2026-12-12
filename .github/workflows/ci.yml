@@ -64,6 +64,11 @@ jobs:
       - name: Frontend tests
         run: pnpm test:frontend
 
+      - name: Check types and formatting of browser fixtures
+        run: |
+          pnpm check:frontend-flows
+          pnpm exec prettier --check tests/e2e/preview
+
       - name: Repository maintenance tests
         run: pnpm test:repository-maintenance
 
@@ -81,6 +86,9 @@ jobs:
 
       - name: Verify browser bundle without production services
         run: pnpm test:frontend-bundle
+
+      - name: Verify phone, tablet and desktop flows with local fixtures
+        run: pnpm test:frontend-flows
 
       - name: Verify release artifacts
         run: pnpm verify:release

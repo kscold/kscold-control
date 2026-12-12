@@ -567,8 +567,15 @@ Please read the **[Contributing guide](CONTRIBUTING.md)** before you start.
 
 4. Push and open a Pull Request against `main` — the PR template fills in automatically
 
-GitHub Actions 자동 실행과 정기 의존성 업데이트 PR은 중지되어 있습니다.
+`main` 대상 PR과 병합 결과는 GitHub Actions에서 자동으로 검사합니다.
 PR 제출 전 `pnpm lint`, `pnpm test:backend`, `pnpm test:frontend`, `pnpm build`를 로컬에서 실행하고 결과를 기록하세요.
+
+휴대폰·태블릿·데스크톱 화면은 실제 계정 없이 예제 데이터로 검증합니다.
+처음에는 `pnpm exec playwright install chromium`으로 브라우저를 설치하세요.
+
+- `pnpm check:frontend-flows`: 화면 테스트와 예제 데이터의 타입 검사
+- `pnpm test:frontend-flows`: `tests/e2e/preview/` 아래의 화면 테스트만 실행 (계정 연동 검사 제외)
+
 운영 배포 스크립트의 테스트·검증 절차와 보안 경고는 유지합니다.
 
 ---

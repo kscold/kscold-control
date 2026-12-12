@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import type { SystemInfo } from '../../apps/frontend/src/features/dashboard/model/dashboard.types';
+import type { SystemInfo } from '../../../apps/frontend/src/features/dashboard/model/dashboard.types';
 import {
   expectNoOverflow,
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const gb = 1024 ** 3;
 const stats = {

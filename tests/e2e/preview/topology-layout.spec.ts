@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { preview, readOnly } from './support/control-preview';
+import { preview, readOnly } from '../support/control-preview';
 
 const snapshotPath = '/api/docker/topology/snapshot';
 const layoutPath = '/api/docker/topology/layout/nodes';

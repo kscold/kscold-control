@@ -4,7 +4,7 @@ import {
   preview,
   readOnly,
   sizes,
-} from './support/control-preview';
+} from '../support/control-preview';
 
 const longName = 'example.' + 'service'.repeat(14);
 const generatedAt = '2026-10-13T12:00:00.000Z';

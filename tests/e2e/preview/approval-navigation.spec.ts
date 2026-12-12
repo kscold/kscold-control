@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { expectNoOverflow, preview, readOnly } from './support/control-preview';
+import {
+  expectNoOverflow,
+  preview,
+  readOnly,
+} from '../support/control-preview';
 
 test('승인 대기 중 15초 자동 확인으로 받은 권한을 적용한다', async ({
   page,
