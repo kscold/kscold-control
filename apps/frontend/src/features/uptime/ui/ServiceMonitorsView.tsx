@@ -1,40 +1,59 @@
 import { useState } from 'react';
-import { Activity, Plus, Trash2 } from 'lucide-react';
-import { useModalStore, usePermissions } from '@/shared/model';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, RefreshCw, Search } from 'lucide-react';
+import { useAuthStore, useModalStore } from '@/shared/model';
 import { PERMISSIONS } from '@/shared/config/permissions';
+import { SkeletonBlock } from '@/shared/ui/SkeletonBlock';
 import { uptimeService } from '../api/uptime.service';
+import { summarizeMonitors } from '../lib/monitor-status';
 import { useServiceMonitors } from '../model/useServiceMonitors';
 import type { ServiceMonitor } from '../model/uptime.types';
 import { AddMonitorDialog } from './AddMonitorDialog';
-import { LatencyBars } from './LatencyBars';
+import { MonitorCard } from './MonitorCard';
 
-const STATE = {
-  up: { dot: 'bg-emerald-400', label: '정상', text: 'text-emerald-300' },
-  down: {
-    dot: 'bg-red-500 animate-pulse',
-    label: '끊김',
-    text: 'text-red-300',
-  },
-  unknown: { dot: 'bg-gray-500', label: '확인 중', text: 'text-gray-400' },
-} as const;
-
-function since(iso: string | null): string {
-  if (!iso) return '-';
-  const minutes = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  if (minutes < 1) return '방금';
-  if (minutes < 60) return `${minutes}분 전`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours}시간 전` : `${Math.round(hours / 24)}일 전`;
-}
-
-/** Uptime Kuma 처럼: 주소별 지금 상태, 24시간 가동률, 평균 응답, 최근 검사 막대 */
 export function ServiceMonitorsView() {
-  const { monitors, error, reload } = useServiceMonitors();
-  const { hasPermission } = usePermissions();
+  const { data: monitors, failed, loading, reload } = useServiceMonitors();
+  const canWrite = useAuthStore(
+    ({ user, impersonation }) =>
+      !impersonation && user?.permissions.includes(PERMISSIONS.SYSTEM_WRITE),
+  );
   const { showConfirm, showAlert } = useModalStore();
   const [adding, setAdding] = useState(false);
-  const canWrite = hasPermission(PERMISSIONS.SYSTEM_WRITE);
-  const down = monitors?.filter((m) => m.state === 'down').length ?? 0;
+  const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const { rows, counts, attention, summary } = summarizeMonitors(
+    monitors ?? [],
+  );
+  const options = [
+    ['all', `전체 ${rows.length}`],
+    ['attention', `확인 필요 ${attention}`],
+    ['down', `끊김 ${counts.down}`],
+    ['retrying', `재확인 중 ${counts.retrying}`],
+    ['unknown', `확인 중 ${counts.unknown}`],
+    ['up', `정상 ${counts.up}`],
+    ['paused', `감시 중지 ${counts.paused}`],
+  ];
+  const filter =
+    options.find(([id]) => id === params.get('status'))?.[0] ?? 'all';
+  const term = query.trim().toLowerCase();
+  const matches = rows.filter(({ monitor, status }) => {
+    const selected =
+      filter === 'all' ||
+      filter === status ||
+      (filter === 'attention' && status !== 'up' && status !== 'paused');
+    return (
+      selected &&
+      (monitor.name.toLowerCase().includes(term) ||
+        monitor.url.toLowerCase().includes(term))
+    );
+  });
+
+  const setFilter = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value === 'all') next.delete('status');
+    else next.set('status', value);
+    setParams(next, { replace: true });
+  };
 
   const remove = (monitor: ServiceMonitor) =>
     showConfirm(
@@ -43,8 +62,8 @@ export function ServiceMonitorsView() {
         try {
           await uptimeService.remove(monitor.id);
           await reload();
-        } catch (e) {
-          showAlert(e instanceof Error ? e.message : '지우지 못했습니다.');
+        } catch {
+          showAlert('감시 대상을 지우지 못했습니다. 목록을 새로고침해 주세요.');
         }
       },
       '감시 지우기',
@@ -52,135 +71,122 @@ export function ServiceMonitorsView() {
 
   return (
     <div className="h-full overflow-auto bg-gray-950 p-4 sm:p-6">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="mr-auto">
+      <div className="mb-4 flex flex-wrap items-center gap-2 lg:gap-3">
+        <div className="mr-auto min-w-0 flex-1">
           <h2 className="text-xl font-bold text-white sm:text-2xl">
             서비스 감시
           </h2>
-          <p className="text-sm text-gray-400">
-            {monitors === null
-              ? '불러오는 중…'
-              : monitors.length === 0
-                ? '감시하는 주소가 없습니다.'
-                : down > 0
-                  ? `${monitors.length}곳 중 ${down}곳 끊김`
-                  : `${monitors.length}곳 모두 정상`}
-          </p>
+          {!failed && (
+            <p role="status" className="text-sm text-gray-400">
+              {monitors ? summary : '불러오는 중…'}
+            </p>
+          )}
         </div>
+        {rows.length > 0 && (
+          <div className="order-last flex w-full items-center gap-2 lg:order-none lg:w-1/2 lg:max-w-lg">
+            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-gray-700 bg-gray-900 px-3 text-gray-400 focus-within:border-blue-400">
+              <Search size={16} className="shrink-0" />
+              <input
+                type="search"
+                aria-label="서비스 이름 또는 주소"
+                placeholder="이름 또는 주소"
+                className="min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-gray-400 md:text-sm"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <select
+              aria-label="상태"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="h-11 max-w-1/2 rounded-lg border border-gray-700 bg-gray-900 px-2 text-base text-white md:text-sm"
+            >
+              {options.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void reload()}
+          aria-label="서비스 감시 새로고침"
+          title="서비스 감시 새로고침"
+          className="flex size-11 items-center justify-center rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white disabled:opacity-60"
+        >
+          <RefreshCw
+            size={17}
+            className={loading ? 'motion-safe:animate-spin' : ''}
+          />
+        </button>
         {canWrite && (
           <button
             type="button"
-            onClick={() => setAdding(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm text-white hover:bg-emerald-500"
+            onClick={(event) => {
+              // Safari는 누른 버튼에 초점을 주지 않아 대화상자가 돌아갈 위치를 잃는다.
+              event.currentTarget.focus({ preventScroll: true });
+              setAdding(true);
+            }}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-sm font-semibold text-gray-950 hover:bg-emerald-300"
           >
-            <Plus size={16} /> 추가
+            <Plus size={17} /> 추가
           </button>
         )}
       </div>
-
-      {error ? (
-        <p className="mb-4 rounded-lg bg-red-950/40 px-3 py-2 text-sm text-red-300">
-          {error}
+      {failed && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200"
+        >
+          서비스 상태를 불러오지 못했습니다.
+          {monitors && ' 이전 결과를 표시합니다.'}
         </p>
-      ) : null}
-
-      {monitors?.length === 0 && (
-        <div className="rounded-xl border border-dashed border-gray-700 p-6 text-center text-sm text-gray-400">
-          <Activity className="mx-auto mb-2 text-gray-500" />
-          블로그·API 처럼 밖에서 열리는 주소를 추가하면 1분마다 열어 보고,
-          끊기면 알려 드립니다.
-        </div>
       )}
-
-      <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {monitors?.map((monitor) => {
-          const state = STATE[monitor.state];
-          return (
-            <li
-              key={monitor.id}
-              className="min-w-0 rounded-xl border border-gray-800 bg-gray-900 p-4"
-            >
-              <div className="flex items-start gap-2">
-                <span
-                  className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${state.dot}`}
-                  aria-hidden="true"
+      {!monitors && loading && <SkeletonBlock className="h-44 rounded-lg" />}
+      {rows.length > 0 && (
+        <>
+          {matches.length ? (
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+              {matches.map(({ monitor, status }) => (
+                <MonitorCard
+                  key={monitor.id}
+                  monitor={monitor}
+                  status={status}
+                  onRemove={canWrite && !failed ? remove : undefined}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-white">
-                    {monitor.name}{' '}
-                    <span className={`text-xs font-normal ${state.text}`}>
-                      {state.label}
-                    </span>
-                  </p>
-                  <a
-                    href={monitor.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block truncate text-xs text-gray-500 hover:text-gray-300"
-                  >
-                    {monitor.url}
-                  </a>
-                </div>
-                {canWrite && (
-                  <button
-                    type="button"
-                    onClick={() => remove(monitor)}
-                    aria-label={`${monitor.name} 감시 지우기`}
-                    className="shrink-0 rounded p-1.5 text-gray-500 hover:bg-gray-800 hover:text-red-300"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
-              </div>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-gray-950/60 py-2">
-                  <dt className="text-[11px] text-gray-500">24시간</dt>
-                  <dd className="text-sm font-semibold text-gray-100">
-                    {monitor.uptime24hPercent === null
-                      ? '-'
-                      : `${monitor.uptime24hPercent}%`}
-                  </dd>
-                </div>
-                <div className="rounded-lg bg-gray-950/60 py-2">
-                  <dt className="text-[11px] text-gray-500">평균 응답</dt>
-                  <dd className="text-sm font-semibold text-gray-100">
-                    {monitor.averageLatencyMs === null
-                      ? '-'
-                      : `${monitor.averageLatencyMs}ms`}
-                  </dd>
-                </div>
-                <div className="rounded-lg bg-gray-950/60 py-2">
-                  <dt className="text-[11px] text-gray-500">마지막 확인</dt>
-                  <dd className="text-sm font-semibold text-gray-100">
-                    {since(monitor.lastCheckedAt)}
-                  </dd>
-                </div>
-              </dl>
-              {monitor.recent.length > 0 && (
-                <div className="mt-3">
-                  <LatencyBars recent={monitor.recent} />
-                </div>
-              )}
-              {monitor.lastError && (
-                <p className="mt-2 text-xs text-red-300">
-                  마지막 실패: {monitor.lastError}
-                </p>
-              )}
-              {monitor.state === 'down' && monitor.stateChangedAt && (
-                <p className="mt-1 text-xs text-red-300/80">
-                  {since(monitor.stateChangedAt)}부터 끊김
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      <AddMonitorDialog
-        open={adding}
-        onClose={() => setAdding(false)}
-        onAdded={() => void reload()}
-      />
+              ))}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-sm text-gray-400">
+              <p role="status">조건에 맞는 서비스가 없습니다.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setFilter('all');
+                }}
+                className="mt-2 min-h-11 px-3 text-blue-300 hover:underline"
+              >
+                조건 초기화
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {adding && canWrite && (
+        <AddMonitorDialog
+          open
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setQuery('');
+            setFilter('all');
+            void reload();
+          }}
+        />
+      )}
     </div>
   );
 }
