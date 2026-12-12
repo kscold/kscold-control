@@ -1,189 +1,292 @@
 import { useMemo, useState } from 'react';
-import { Copy, FileText, Loader2, AlertCircle, GitCompare } from 'lucide-react';
+import { Check, Copy, FileText, Loader2, GitCompare } from 'lucide-react';
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github-dark.css';
 import {
   useFileContent,
   useFileAtVersion,
-  useLatestVersion,
+  useProjectVersions,
 } from '../model/useProjectTree';
 import { DiffViewer } from './DiffViewer';
-import { formatBytes } from '@/shared/lib';
+import { formatBytes, formatFullDateTime } from '@/shared/lib';
+import { RepositoryError } from './RepositoryError';
 
 interface CodeViewerProps {
   projectId: string;
-  selectedPath: string | null;
+  selectedPath: string;
 }
 
 export function CodeViewer({ projectId, selectedPath }: CodeViewerProps) {
   const [diffMode, setDiffMode] = useState(false);
-  const { content, loading, error } = useFileContent(projectId, selectedPath);
-  const { latestId: latestVersionId, count: versionCount } =
-    useLatestVersion(projectId);
+  const [copied, setCopied] = useState<'ok' | 'error' | null>(null);
   const {
-    content: previousContent,
-    loading: previousLoading,
-    error: previousError,
-  } = useFileAtVersion(
-    projectId,
-    selectedPath,
-    latestVersionId,
-    diffMode && !!latestVersionId,
-  );
+    data: content,
+    loading,
+    failed,
+    reload,
+  } = useFileContent(projectId, selectedPath);
 
-  const language = useMemo(() => detectLanguage(selectedPath), [selectedPath]);
-
-  const highlighted = useMemo(() => {
-    if (!content || content.encoding === 'base64') return null;
-    return renderHighlighted(content.content, language);
-  }, [content, language]);
-
-  if (!selectedPath) {
+  if (loading)
     return (
-      <div className="flex h-full items-center justify-center text-center">
-        <div>
-          <FileText size={48} className="mx-auto text-gray-700" />
-          <p className="mt-3 text-sm text-gray-500">
-            왼쪽 트리에서 파일을 선택하세요
-          </p>
-        </div>
-      </div>
+      <Loader2
+        size={20}
+        aria-label="파일 조회 중"
+        className="mx-auto my-12 animate-spin text-gray-400"
+      />
     );
-  }
-
-  if (loading) {
+  if (failed || !content)
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 size={24} className="animate-spin text-gray-600" />
-      </div>
+      <RepositoryError
+        message="파일 내용을 불러오지 못했습니다."
+        onRetry={reload}
+      />
     );
-  }
-
-  if (error) {
-    return (
-      <div className="flex h-full items-center justify-center text-center">
-        <div className="max-w-md">
-          <AlertCircle size={32} className="mx-auto text-red-500" />
-          <p className="mt-2 text-sm text-red-400">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!content) return null;
 
   const isBinary = content.encoding === 'base64';
-  const diffAvailable = !!latestVersionId && !isBinary;
-  const lineCount = isBinary ? 0 : content.content.split('\n').length;
+  const complete = !isBinary && !content.truncated;
+  const language = detectLanguage(selectedPath);
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied('ok');
+    } catch {
+      setCopied('error');
+    }
+  }
 
   return (
-    <div className="flex h-full flex-col">
-      {/* 헤더 */}
-      <div className="flex items-center justify-between gap-2 border-b border-gray-800 bg-gray-900/60 px-4 py-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <FileText size={14} className="shrink-0 text-gray-500" />
-          <span className="truncate font-mono text-xs text-gray-300">
-            {selectedPath}
-          </span>
-          {language && (
-            <span className="shrink-0 rounded bg-gray-800 px-1.5 py-0.5 text-[10px] uppercase text-gray-500">
-              {language}
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2 text-[10px] text-gray-500">
-          {!diffMode && (
-            <span className="hidden whitespace-nowrap sm:inline">
-              {lineCount}줄 · {formatBytes(content.size)}
-            </span>
-          )}
-          {content.truncated && !diffMode && (
-            <span className="whitespace-nowrap rounded bg-amber-900/40 px-2 py-0.5 text-amber-400">
-              잘림
-            </span>
-          )}
-          <button
-            onClick={() => setDiffMode((m) => !m)}
-            disabled={!diffAvailable}
-            title={
-              !diffAvailable
-                ? versionCount === 0
-                  ? '아직 저장된 버전이 없습니다'
-                  : '바이너리 파일은 diff를 지원하지 않습니다'
-                : diffMode
-                  ? '현재 내용 보기'
-                  : '이전 버전과 비교'
-            }
-            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-              diffMode
-                ? 'bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                : diffAvailable
-                  ? 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white'
-                  : 'bg-gray-900 text-gray-600 cursor-not-allowed'
-            }`}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-gray-800 bg-gray-900/60 px-2 py-1">
+        <div className="min-w-0 flex-1 pl-1">
+          <div
+            className="truncate text-left font-mono text-xs text-gray-200"
+            title={selectedPath}
+            dir="rtl"
           >
-            <GitCompare size={12} />
-            <span>diff</span>
-          </button>
-          {!diffMode && (
+            <bdi dir="ltr">{selectedPath}</bdi>
+          </div>
+          <p className="mt-1 truncate text-[11px] text-gray-400">
+            {language ? language + ' · ' : ''}
+            {formatBytes(content.size)}
+          </p>
+        </div>
+        {complete && (
+          <div className="flex shrink-0 items-center">
             <button
-              onClick={() => navigator.clipboard.writeText(content.content)}
-              className="rounded p-1 hover:bg-gray-800 hover:text-white"
-              title="복사"
+              type="button"
+              onClick={() => {
+                setDiffMode(!diffMode);
+                setCopied(null);
+              }}
+              aria-pressed={diffMode}
+              title={diffMode ? '현재 내용 보기' : '버전 비교'}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium ${diffMode ? 'bg-emerald-500/15 text-emerald-200' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
             >
-              <Copy size={12} />
+              {diffMode ? <FileText size={16} /> : <GitCompare size={16} />}
+              {diffMode ? '현재 내용' : '버전 비교'}
             </button>
-          )}
-        </div>
+            {!diffMode && (
+              <button
+                type="button"
+                onClick={() => void copy(content.content)}
+                className="grid size-11 place-items-center rounded-md text-gray-300 hover:bg-gray-800 hover:text-white"
+                aria-label="내용 복사"
+                title="내용 복사"
+              >
+                {copied === 'ok' ? (
+                  <Check size={17} className="text-emerald-300" />
+                ) : (
+                  <Copy size={16} />
+                )}
+              </button>
+            )}
+          </div>
+        )}
       </div>
-
-      {/* 본문 */}
-      {diffMode ? (
-        previousLoading ? (
-          <div className="flex flex-1 items-center justify-center bg-[#0d1117]">
-            <Loader2 size={20} className="animate-spin text-gray-600" />
-          </div>
-        ) : previousError ? (
-          <div className="flex flex-1 items-center justify-center bg-[#0d1117] text-sm text-red-400">
-            {previousError}
-          </div>
-        ) : previousContent ? (
-          <DiffViewer
-            beforeText={previousContent.found ? previousContent.content : ''}
-            afterText={isBinary ? '' : content.content}
-            beforeMissing={!previousContent.found}
-            afterMissing={false}
-          />
-        ) : null
-      ) : isBinary ? (
-        <div className="flex flex-1 items-center justify-center text-center">
-          <div>
-            <FileText size={48} className="mx-auto text-gray-700" />
-            <p className="mt-3 text-sm text-gray-500">
-              바이너리 파일은 미리볼 수 없습니다
-            </p>
-            <p className="mt-1 text-xs text-gray-600">
-              {formatBytes(content.size)}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 overflow-auto bg-[#0d1117]">
-          <div className="flex font-mono text-xs leading-5">
-            <div className="select-none border-r border-gray-800/80 bg-gray-900/40 px-3 py-3 text-right text-gray-600">
-              {Array.from({ length: lineCount }, (_, i) => (
-                <div key={i}>{i + 1}</div>
-              ))}
-            </div>
-            <pre className="flex-1 overflow-x-auto py-3">
-              <code
-                className={`hljs block px-4 ${language ? `language-${language}` : ''}`}
-                dangerouslySetInnerHTML={{ __html: highlighted ?? '' }}
-              />
-            </pre>
-          </div>
-        </div>
+      {copied === 'ok' && (
+        <span role="status" className="sr-only">
+          복사했습니다.
+        </span>
       )}
+      {copied === 'error' && (
+        <p role="alert" className="px-3 py-2 text-xs text-amber-200">
+          클립보드에 복사하지 못했습니다.
+        </p>
+      )}
+      {isBinary ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-sm text-gray-400">
+          <FileText size={30} />
+          바이너리 파일은 미리볼 수 없습니다
+        </div>
+      ) : diffMode ? (
+        <VersionComparison
+          projectId={projectId}
+          selectedPath={selectedPath}
+          current={content.content}
+        />
+      ) : (
+        <>
+          {content.truncated && (
+            <p
+              role="status"
+              className="bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+            >
+              파일 앞부분만 표시됩니다.
+            </p>
+          )}
+          <SourceCode text={content.content} language={language} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function SourceCode({
+  text,
+  language,
+}: {
+  text: string;
+  language: string | null;
+}) {
+  const highlighted = useMemo(
+    () => renderHighlighted(text, language),
+    [text, language],
+  );
+  const lineCount = text.split('\n').length;
+  return (
+    <div className="min-h-0 flex-1 overflow-x-auto bg-[#0d1117]">
+      <div className="flex w-max min-w-full font-mono text-xs leading-5">
+        <div
+          aria-hidden="true"
+          className="sticky left-0 select-none border-r border-gray-800 bg-gray-900 px-2 py-3 text-right text-gray-400"
+        >
+          {Array.from({ length: lineCount }, (_, i) => (
+            <div key={i}>{i + 1}</div>
+          ))}
+        </div>
+        <pre className="flex-1 py-3">
+          <code
+            className={`hljs block px-3 ${language ? 'language-' + language : ''}`}
+            dangerouslySetInnerHTML={{ __html: highlighted }}
+          />
+        </pre>
+      </div>
+    </div>
+  );
+}
+
+interface ComparisonProps extends CodeViewerProps {
+  current: string;
+}
+
+function VersionComparison({
+  projectId,
+  selectedPath,
+  current,
+}: ComparisonProps) {
+  const [choice, setChoice] = useState('');
+  const {
+    data: versions,
+    loading,
+    failed,
+    reload,
+  } = useProjectVersions(projectId);
+
+  if (loading)
+    return (
+      <Loader2
+        size={20}
+        aria-label="버전 조회 중"
+        className="mx-auto my-10 animate-spin text-gray-400"
+      />
+    );
+  if (failed || !versions)
+    return (
+      <RepositoryError
+        message="버전 목록을 불러오지 못했습니다."
+        onRetry={reload}
+      />
+    );
+  if (!versions.length)
+    return (
+      <p role="status" className="p-4 text-center text-sm text-gray-400">
+        저장된 버전이 없습니다
+      </p>
+    );
+
+  // 업로드 직후에는 최신 저장본이 현재 파일과 같아 그 직전 저장본부터 비교한다.
+  const versionId = choice || (versions[1] ?? versions[0]).id;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-gray-800 px-3 py-1">
+        <span className="shrink-0 text-xs text-gray-400">비교 기준</span>
+        <select
+          aria-label="비교할 버전"
+          value={versionId}
+          onChange={(event) => setChoice(event.target.value)}
+          className="h-11 min-w-0 flex-1 bg-gray-900 px-1 text-xs text-gray-100"
+        >
+          {versions.map((version, index) => (
+            <option key={version.id} value={version.id}>
+              {formatFullDateTime(version.createdAt)}
+              {index === 0 ? ' (최신)' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <FileComparison
+        key={versionId}
+        projectId={projectId}
+        selectedPath={selectedPath}
+        current={current}
+        versionId={versionId}
+      />
+    </div>
+  );
+}
+
+function FileComparison({
+  projectId,
+  selectedPath,
+  current,
+  versionId,
+}: ComparisonProps & { versionId: string }) {
+  const {
+    data: before,
+    loading,
+    failed,
+    reload,
+  } = useFileAtVersion(projectId, selectedPath, versionId);
+  if (loading)
+    return (
+      <Loader2
+        size={20}
+        aria-label="비교 파일 조회 중"
+        className="mx-auto my-10 animate-spin text-gray-400"
+      />
+    );
+  if (failed || !before)
+    return (
+      <RepositoryError
+        message="비교 파일을 불러오지 못했습니다."
+        onRetry={reload}
+      />
+    );
+  if (before.found && (before.truncated || before.encoding === 'base64')) {
+    return (
+      <p role="status" className="p-4 text-sm text-amber-200">
+        선택한 버전은 전체 텍스트가 없어 비교할 수 없습니다.
+      </p>
+    );
+  }
+  return (
+    <div className="min-h-0 flex-1">
+      <DiffViewer
+        beforeText={before.found ? before.content : ''}
+        afterText={current}
+        beforeMissing={!before.found}
+      />
     </div>
   );
 }

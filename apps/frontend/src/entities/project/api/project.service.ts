@@ -54,13 +54,15 @@ export class RepositoryService extends BaseApiService {
     }
   }
 
-  async listProjects(): Promise<RepositoryProject[]> {
+  async listProjects(signal?: AbortSignal): Promise<RepositoryProject[]> {
     try {
       const { data } = await api.get<{ items: RepositoryProject[] }>(
         `${this.basePath}/projects`,
+        { signal },
       );
       return data.items;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('RepositoryService', 'listProjects', error);
       this.handleError(error, '저장소 목록 조회 실패');
     }
@@ -437,26 +439,36 @@ export class RepositoryService extends BaseApiService {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  async getTree(projectId: string): Promise<FileTreeNode> {
+  async getTree(
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<FileTreeNode> {
     try {
       const { data } = await api.get<FileTreeNode>(
         `${this.basePath}/projects/${projectId}/tree`,
+        { signal },
       );
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('RepositoryService', 'getTree', error);
       this.handleError(error, '파일 트리 조회 실패');
     }
   }
 
-  async readFile(projectId: string, path: string): Promise<FileContentResult> {
+  async readFile(
+    projectId: string,
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<FileContentResult> {
     try {
       const { data } = await api.get<FileContentResult>(
         `${this.basePath}/projects/${projectId}/file`,
-        { params: { path } },
+        { signal, params: { path } },
       );
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('RepositoryService', 'readFile', error);
       this.handleError(error, '파일 내용 조회 실패');
     }
@@ -466,26 +478,33 @@ export class RepositoryService extends BaseApiService {
     projectId: string,
     path: string,
     versionId: string,
+    signal?: AbortSignal,
   ): Promise<VersionedFileContentResult> {
     try {
       const { data } = await api.get<VersionedFileContentResult>(
         `${this.basePath}/projects/${projectId}/file-at-version`,
-        { params: { path, versionId } },
+        { signal, params: { path, versionId } },
       );
       return data;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('RepositoryService', 'readFileAtVersion', error);
       this.handleError(error, '이전 버전 파일 조회 실패');
     }
   }
 
-  async listVersions(projectId: string): Promise<ProjectVersion[]> {
+  async listVersions(
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<ProjectVersion[]> {
     try {
       const { data } = await api.get<{ items: ProjectVersion[] }>(
         `${this.basePath}/projects/${projectId}/versions`,
+        { signal },
       );
       return data.items;
     } catch (error) {
+      if (signal?.aborted) throw error;
       this.logError('RepositoryService', 'listVersions', error);
       this.handleError(error, '버전 목록 조회 실패');
     }
@@ -525,9 +544,18 @@ export class RepositoryService extends BaseApiService {
         { responseType: 'blob' },
       );
 
-      const disposition = headers['content-disposition'] as string | undefined;
+      // 프록시가 오류 페이지를 200으로 응답해도 압축 파일로 저장하지 않는다.
+      const signature = new Uint8Array(await data.slice(0, 3).arrayBuffer());
+      if (
+        signature[0] !== 0x1f ||
+        signature[1] !== 0x8b ||
+        signature[2] !== 8
+      ) {
+        throw new Error('압축 파일을 받지 못했습니다.');
+      }
+      const disposition = headers['content-disposition'];
       let name = filename ?? 'archive.tar.gz';
-      if (disposition) {
+      if (typeof disposition === 'string') {
         const match = /filename="?([^"]+)"?/.exec(disposition);
         if (match) name = match[1];
       }
@@ -537,9 +565,12 @@ export class RepositoryService extends BaseApiService {
       a.href = url;
       a.download = name;
       document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      try {
+        a.click();
+      } finally {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
     } catch (error) {
       this.logError('RepositoryService', 'downloadArchive', error);
       this.handleError(error, '다운로드 실패');
