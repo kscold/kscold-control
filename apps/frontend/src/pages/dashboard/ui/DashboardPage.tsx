@@ -7,7 +7,11 @@ export function DashboardPage() {
   const { hasPermission } = usePermissions();
   return (
     <DashboardOverview
-      summary={hasPermission(PERMISSIONS.SYSTEM_READ) && <UptimeSummaryCard />}
+      summary={(refreshVersion) =>
+        hasPermission(PERMISSIONS.SYSTEM_READ) && (
+          <UptimeSummaryCard refreshVersion={refreshVersion} />
+        )
+      }
     />
   );
 }

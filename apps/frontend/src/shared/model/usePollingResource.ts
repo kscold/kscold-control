@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export function usePollingResource<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  intervalMs: number,
+  intervalMs: number | null,
+  refreshVersion = 0,
 ) {
   const active = useRef<AbortController | null>(null);
   const [data, setData] = useState<T | null>(null);
@@ -38,15 +39,17 @@ export function usePollingResource<T>(
         void reload();
     };
     void reload();
-    const timer = window.setInterval(poll, intervalMs);
-    document.addEventListener('visibilitychange', poll);
+    const timer =
+      intervalMs === null ? undefined : window.setInterval(poll, intervalMs);
+    if (intervalMs !== null)
+      document.addEventListener('visibilitychange', poll);
     return () => {
       active.current?.abort();
       active.current = null;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', poll);
     };
-  }, [intervalMs, reload]);
+  }, [intervalMs, reload, refreshVersion]);
 
   return { data, loading, failed, updatedAt, reload };
 }

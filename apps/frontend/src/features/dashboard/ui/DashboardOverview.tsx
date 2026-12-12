@@ -1,105 +1,119 @@
-import { useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { useSystemInfo } from '../model/useSystemInfo';
-import { useLiveStats } from '../model/useLiveStats';
-import { useDashboardContainers } from '../model/useDashboardContainers';
+import { usePollingResource } from '@/shared/model/usePollingResource';
 import { formatUptime } from '@/shared/lib';
-import { DashboardOverviewSkeleton } from './DashboardOverviewSkeleton';
+import { dashboardService } from '../api/dashboard.service';
 import { SystemStatsCard } from './SystemStatsCard';
+import { DiskUsageCard } from './DiskUsageCard';
+import { DockerStorageDetailsCard } from './DockerStorageDetailsCard';
 import { QuickActions } from './QuickActions';
 import { RemoteAccessCard } from './RemoteAccessCard';
 import { MetricHistoryCard } from './MetricHistoryCard';
 
-/** summary: 다른 기능이 맨 위에 끼워 넣는 요약 카드(서비스 감시 등) */
-export function DashboardOverview({ summary }: { summary?: ReactNode } = {}) {
-  const { systemInfo, loadSystemInfo, loading, error, lastLoadedAt } =
-    useSystemInfo();
-  const {
-    liveStats,
-    loading: liveStatsLoading,
-    failed: liveStatsFailed,
-  } = useLiveStats();
-  const {
-    containerSummary,
-    loading: containersLoading,
-    failed: containersFailed,
-  } = useDashboardContainers();
+interface DashboardOverviewProps {
+  summary?: (refreshVersion: number) => ReactNode;
+}
 
-  useEffect(() => {
-    loadSystemInfo();
-  }, [loadSystemInfo]);
-
-  const showSkeleton =
-    !error &&
-    loading &&
-    !systemInfo &&
-    liveStatsLoading &&
-    !liveStats &&
-    containersLoading &&
-    !containerSummary;
-
-  if (showSkeleton) {
-    return <DashboardOverviewSkeleton />;
-  }
+export function DashboardOverview({ summary }: DashboardOverviewProps) {
+  const [version, setVersion] = useState(0);
+  const system = usePollingResource(
+    dashboardService.getSystemInfo,
+    null,
+    version,
+  );
+  const live = usePollingResource(
+    dashboardService.getLiveStats,
+    5_000,
+    version,
+  );
+  const containers = usePollingResource(
+    dashboardService.getContainerSummary,
+    5_000,
+    version,
+  );
+  const missed = [
+    live.failed && 'CPU·메모리',
+    containers.failed && '컨테이너',
+  ].filter(Boolean);
+  const diskUnavailable = system.data !== null && !(system.data.disk.total > 0);
 
   return (
-    <div className="h-full overflow-auto p-4 sm:p-6 bg-gray-950">
-      {/* 휴대폰에서는 수집 시각·가동 시간을 제목 아래 줄로 내린다 */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 sm:mb-6">
-        <h2 className="mr-auto text-xl font-bold text-white sm:text-2xl">
-          Dashboard
-        </h2>
-        <div className="mr-auto flex flex-wrap gap-x-3 text-xs text-gray-500 md:mr-0">
-          {lastLoadedAt ? (
-            <span className="whitespace-nowrap">
-              수집 {new Date(lastLoadedAt).toLocaleTimeString('ko-KR')}
-            </span>
-          ) : null}
-          {liveStats && (
-            <span className="whitespace-nowrap">
-              Uptime {formatUptime(liveStats.uptime)}
-            </span>
-          )}
+    <div className="h-full overflow-auto bg-gray-950 p-4 sm:p-6">
+      <header className="mb-4 flex items-center gap-3 sm:mb-5">
+        <div className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="text-xl font-bold text-white sm:text-2xl">
+            Dashboard
+          </h2>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-400">
+            {system.updatedAt && (
+              <span>
+                시스템 수집{' '}
+                {new Date(system.updatedAt).toLocaleTimeString('ko-KR')}
+              </span>
+            )}
+            {live.data && <span>가동 {formatUptime(live.data.uptime)}</span>}
+          </div>
         </div>
         <button
           type="button"
-          onClick={loadSystemInfo}
-          disabled={loading}
+          onClick={() => setVersion((value) => value + 1)}
+          disabled={system.loading}
           aria-label="대시보드 새로고침"
-          className="shrink-0 rounded-lg border border-gray-700 px-3 py-2 text-gray-300 transition hover:text-white disabled:opacity-50"
+          title="대시보드 새로고침"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white disabled:opacity-60"
         >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw
+            size={17}
+            className={system.loading ? 'motion-safe:animate-spin' : ''}
+          />
         </button>
-      </div>
+      </header>
 
-      {liveStatsFailed || containersFailed ? (
-        <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-950/30 px-4 py-2 text-xs text-amber-200">
-          실시간 갱신에 실패했습니다. 아래 값은 마지막으로 받은 값일 수
-          있습니다.
-        </div>
-      ) : null}
+      {summary?.(version)}
+      <RemoteAccessCard refreshVersion={version} />
 
-      {error ? (
-        <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-          {error}
-        </div>
-      ) : null}
-
-      {/* 해외에서 폰으로 볼 때 가장 먼저 확인할 것: 들어오는 길이 살아 있는지 */}
-      {summary}
-      <RemoteAccessCard />
-
-      {/* 통계 카드 */}
+      {missed.length > 0 && (
+        <p
+          role="alert"
+          className="mb-3 rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200"
+        >
+          {missed.join(', ')} 조회 실패. 표시된 수치는 마지막으로 받은 값입니다.
+        </p>
+      )}
       <SystemStatsCard
-        containerCount={containerSummary?.total ?? null}
-        runningCount={containerSummary?.running ?? null}
-        systemInfo={systemInfo}
-        liveStats={liveStats}
+        containerCount={containers.data?.total ?? null}
+        runningCount={containers.data?.running ?? null}
+        liveStats={live.data}
+        liveFailed={live.failed}
+        containersFailed={containers.failed}
       />
 
-      <MetricHistoryCard />
-
-      {/* 빠른 액션 */}
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:mb-5 xl:grid-cols-2">
+        <MetricHistoryCard refreshVersion={version} />
+        <div className="min-w-0">
+          {system.failed && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg bg-amber-950/40 px-3 py-2 text-sm text-amber-200"
+            >
+              시스템 정보를 불러오지 못했습니다.
+              {system.data && ' 이전 수집값을 표시합니다.'}
+            </p>
+          )}
+          {diskUnavailable ? (
+            <p role="alert" className="py-3 text-sm text-amber-200">
+              디스크 용량을 확인하지 못했습니다.
+            </p>
+          ) : (
+            (!system.failed || system.data) && (
+              <DiskUsageCard systemInfo={system.data} />
+            )
+          )}
+        </div>
+      </div>
+      {!diskUnavailable && (
+        <DockerStorageDetailsCard systemInfo={system.data} />
+      )}
       <QuickActions />
     </div>
   );

@@ -3,8 +3,12 @@ import { Activity, ChevronRight } from 'lucide-react';
 import { summarizeMonitors, statusLabel } from '../lib/monitor-status';
 import { useServiceMonitors } from '../model/useServiceMonitors';
 
-export function UptimeSummaryCard() {
-  const { data, failed } = useServiceMonitors();
+export function UptimeSummaryCard({
+  refreshVersion = 0,
+}: {
+  refreshVersion?: number;
+}) {
+  const { data, failed } = useServiceMonitors(refreshVersion);
   if (!failed && !data?.length) return null;
 
   const { rows, attention, counts, summary } = summarizeMonitors(data ?? []);
