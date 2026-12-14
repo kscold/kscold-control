@@ -1,11 +1,13 @@
 :root {
   color-scheme: dark;
-  --bg: #030712;
-  --card: #111827;
-  --line: #1f2937;
+  --bg: #020410;
+  --card: #0b1424;
+  --line: #334155;
   --text: #f3f4f6;
   --muted: #9ca3af;
-  --accent: #10b981;
+  --accent: #ffb900;
+  --ink: #030712;
+  --success: #34d399;
   --danger: #f87171;
 }
 * {
@@ -69,7 +71,7 @@ h1 {
 .card {
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 16px 18px;
 }
 .card.ok {
@@ -93,15 +95,17 @@ input[type='number'] {
   margin-top: 6px;
   height: 48px;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid #647992;
+  border-radius: 8px;
   background: var(--card);
   color: var(--text);
   font-size: 16px;
 }
-input:focus {
-  outline: none;
-  border-color: var(--accent);
+input:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .row {
   display: flex;
@@ -140,7 +144,7 @@ footer {
 button {
   height: 52px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -148,7 +152,10 @@ button {
 button.primary {
   flex: 1;
   background: var(--accent);
-  color: #022c22;
+  color: var(--ink);
+}
+button.primary:enabled:hover {
+  background: #ffd230;
 }
 button.secondary {
   padding: 0 18px;
@@ -208,9 +215,9 @@ button:disabled {
   content: '✓';
   display: grid;
   place-items: center;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #022c22;
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -221,12 +228,20 @@ button:disabled {
   display: grid;
   place-items: center;
   background: rgba(16, 185, 129, 0.15);
-  color: var(--accent);
+  color: var(--success);
   font-size: 32px;
   margin: 40px 0 16px;
 }
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress span {
+    transition: none;
+  }
+  .checklist li.run::before {
+    animation: none;
   }
 }
