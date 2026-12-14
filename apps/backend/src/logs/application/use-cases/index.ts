@@ -7,3 +7,5 @@ export { GetDockerArchiveLogsUseCase } from './get-docker-archive-logs.use-case'
 export { StreamDockerLogsUseCase } from './stream-docker-logs.use-case';
 export { GetNginxStatusUseCase } from './get-nginx-status.use-case';
 export { GetSystemInfoUseCase } from './get-system-info.use-case';
+export { ListLogServicesUseCase } from './list-log-services.use-case';
+export { GetServiceLogsUseCase } from './get-service-logs.use-case';

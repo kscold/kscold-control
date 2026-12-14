@@ -11,10 +11,12 @@ import {
   StreamDockerLogsUseCase,
   GetNginxStatusUseCase,
   GetSystemInfoUseCase,
+  ListLogServicesUseCase,
+  GetServiceLogsUseCase,
 } from './application/use-cases';
 import {
   FILE_LOG_READER,
-  BLOG_LOG_READER,
+  SERVICE_LOG_READER,
   DOCKER_LOG_READER,
   PM2_LOG_READER,
   SYSTEM_STATUS_READER,
@@ -23,7 +25,7 @@ import { FileLogReaderRepository } from './infrastructure/repositories/file-log-
 import { DockerLogReaderRepository } from './infrastructure/repositories/docker-log-reader.repository';
 import { Pm2LogReaderRepository } from './infrastructure/repositories/pm2-log-reader.repository';
 import { SystemStatusReaderRepository } from './infrastructure/repositories/system-status-reader.repository';
-import { DockerBlogLogReaderRepository } from './infrastructure/repositories/docker-blog-log-reader.repository';
+import { ServiceLogReaderRepository } from './infrastructure/repositories/service-log-reader.repository';
 
 @Module({
   imports: [AuthModule],
@@ -38,8 +40,10 @@ import { DockerBlogLogReaderRepository } from './infrastructure/repositories/doc
     StreamDockerLogsUseCase,
     GetNginxStatusUseCase,
     GetSystemInfoUseCase,
+    ListLogServicesUseCase,
+    GetServiceLogsUseCase,
     { provide: FILE_LOG_READER, useClass: FileLogReaderRepository },
-    { provide: BLOG_LOG_READER, useClass: DockerBlogLogReaderRepository },
+    { provide: SERVICE_LOG_READER, useClass: ServiceLogReaderRepository },
     { provide: DOCKER_LOG_READER, useClass: DockerLogReaderRepository },
     { provide: PM2_LOG_READER, useClass: Pm2LogReaderRepository },
     { provide: SYSTEM_STATUS_READER, useClass: SystemStatusReaderRepository },

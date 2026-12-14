@@ -24,6 +24,8 @@ import {
   StreamDockerLogsUseCase,
   GetNginxStatusUseCase,
   GetSystemInfoUseCase,
+  ListLogServicesUseCase,
+  GetServiceLogsUseCase,
 } from '../../application/use-cases';
 import { FrontendErrorRequestDto } from '../dto/frontend-error.request.dto';
 import { LogType, type DockerLogFilter } from '../../domain/types/log.type';
@@ -43,7 +45,39 @@ export class LogsController {
     private readonly sessionConnections: SessionConnectionRegistry,
     private readonly getNginxStatusUseCase: GetNginxStatusUseCase,
     private readonly getSystemInfoUseCase: GetSystemInfoUseCase,
+    private readonly listLogServicesUseCase: ListLogServicesUseCase,
+    private readonly getServiceLogsUseCase: GetServiceLogsUseCase,
   ) {}
+
+  /**
+   * 서비스별 로그 목록 (Control·nginx·설정에 적은 서비스)
+   */
+  @Get('services')
+  @RequirePermissions(PERMISSIONS.SYSTEM_READ)
+  listLogServices(@Request() req: JwtRequest) {
+    return this.listLogServicesUseCase.execute(this.canReadDocker(req));
+  }
+
+  /**
+   * 서비스별 로그 한 개 읽기. 화면은 로그 id 만 보낸다.
+   */
+  @Get('services/read')
+  @RequirePermissions(PERMISSIONS.SYSTEM_READ)
+  readServiceLogs(
+    @Request() req: JwtRequest,
+    @Query('sourceId') sourceId?: string,
+    @Query('lines') lines?: string,
+  ) {
+    return this.getServiceLogsUseCase.execute({
+      sourceId: sourceId ?? '',
+      lines: lines ? parseInt(lines, 10) : undefined,
+      canReadDocker: this.canReadDocker(req),
+    });
+  }
+
+  private canReadDocker(req: JwtRequest): boolean {
+    return (req.user?.permissions ?? []).includes(PERMISSIONS.DOCKER_READ);
+  }
 
   @Post('frontend-error')
   reportFrontendError(
