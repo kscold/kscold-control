@@ -34,6 +34,7 @@ docs/*
 !docs/key-management-env-command.md
 !docs/remote-desktop.md
 !docs/attack-map.md
+!docs/installation.md
 CLAUDE.md
 
 # Serena MCP 메타데이터

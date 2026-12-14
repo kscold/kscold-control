@@ -46,6 +46,11 @@ jobs:
       - name: Migration compatibility tests
         run: node --test scripts/test/migration-compatibility.test.mjs
 
+      - name: 설치 점검 및 데스크톱 테스트
+        run: |
+          pnpm test:setup
+          pnpm --filter @kscold-control/desktop test
+
       - name: Lint
         run: pnpm lint
 

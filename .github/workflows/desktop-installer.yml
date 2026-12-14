@@ -33,6 +33,9 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      - name: 설치 파일과 릴리스 버전 확인
+        run: node scripts/check-version.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

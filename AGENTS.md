@@ -27,7 +27,7 @@
 
 ## 설치를 맡았을 때
 
-- `docs/ai-setup.md` 순서를 따르고, 단계마다 `pnpm setup:check` 의 ✗ 안내를 처리합니다.
+- `docs/installation.md` 순서를 따르고, 단계마다 `pnpm setup:check` 의 ✗ 안내를 처리합니다.
 
 ## 그 밖의 규칙
 
