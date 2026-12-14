@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Activity, Download, RefreshCw } from 'lucide-react';
+import { SelectField } from '@/shared/ui/FormControls';
 import { PERMISSIONS } from '@/shared/config/permissions';
 import { usePermissions } from '@/shared/model';
 import { useLogs } from '../model/useLogs';
@@ -8,7 +9,6 @@ import type { LogType, LogLineCount } from '../model/logs.types';
 import { DockerLogControls } from './DockerLogControls';
 import { LogToolButton } from './LogToolButton';
 import { LogOutput } from './LogOutput';
-import { logInput } from './logs.styles';
 
 const types: [LogType, string][] = [
   ['backend', 'Backend (stdout)'],
@@ -102,7 +102,7 @@ export function LogsViewer() {
         />
       </header>
       <div className="flex shrink-0 flex-wrap gap-2 lg:flex-nowrap">
-        <select
+        <SelectField
           aria-label="로그 종류"
           value={logType}
           onChange={(event) => {
@@ -111,15 +111,15 @@ export function LogsViewer() {
             );
             if (choice) setLogType(choice[0]);
           }}
-          className={`${logInput} flex-1`}
+          className="flex-1"
         >
           {available.map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
-        </select>
-        <select
+        </SelectField>
+        <SelectField
           aria-label="조회 줄 수"
           value={model.lineCount}
           onChange={(event) => {
@@ -128,22 +128,21 @@ export function LogsViewer() {
             );
             if (count) model.setLineCount(count);
           }}
-          className={`${logInput} max-w-28 shrink-0`}
+          className="max-w-28 shrink-0"
         >
           {options.map((value) => (
             <option key={value} value={value}>
               {value === 'all' ? '전체' : `${value}줄`}
             </option>
           ))}
-        </select>
+        </SelectField>
         {docker && (
           <div className="flex min-w-0 basis-full gap-2 lg:flex-1">
-            <select
+            <SelectField
               aria-label="컨테이너"
               value={selectedContainer}
               disabled={!dockerContainers.length}
               onChange={(event) => setSelectedContainer(event.target.value)}
-              className={logInput}
             >
               {!dockerContainers.length && (
                 <option value="">컨테이너 없음</option>
@@ -153,7 +152,7 @@ export function LogsViewer() {
                   {container.name} ({container.status})
                 </option>
               ))}
-            </select>
+            </SelectField>
             <LogToolButton
               icon={RefreshCw}
               label="컨테이너 목록 새로고침"

@@ -1,3 +1,4 @@
+import { SelectField, TextInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
 import {
   DatabaseBackup,
@@ -178,13 +179,14 @@ export function UserList({
                   </div>
                   <div className="mt-2 space-y-1">
                     {editingTerminalLimitId === user.id ? (
-                      <div className="flex items-center gap-2">
-                        <select
+                      <div className="mt-2 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                        <SelectField
                           value={editTerminalLimit}
                           onChange={(e) =>
                             setEditTerminalLimit(parseInt(e.target.value))
                           }
-                          className="flex-1 px-2 py-1 text-xs bg-gray-700 text-white rounded border border-gray-600"
+                          className="col-span-2 sm:col-span-1"
+                          aria-label="터미널 사용 한도"
                         >
                           <option value="0">차단 (0회)</option>
                           <option value="-1">무제한</option>
@@ -193,16 +195,16 @@ export function UserList({
                           <option value="20">20회</option>
                           <option value="50">50회</option>
                           <option value="100">100회</option>
-                        </select>
+                        </SelectField>
                         <button
                           onClick={() => handleSaveTerminalLimit(user.id)}
-                          className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                          className="min-h-11 rounded-lg bg-emerald-700 px-3 text-sm text-white hover:bg-emerald-800"
                         >
                           저장
                         </button>
                         <button
                           onClick={() => setEditingTerminalLimitId(null)}
-                          className="px-2 py-1 text-xs bg-gray-600 text-white rounded hover:bg-gray-700"
+                          className="min-h-11 rounded-lg bg-gray-700 px-3 text-sm text-white hover:bg-gray-600"
                         >
                           취소
                         </button>
@@ -284,17 +286,18 @@ export function UserList({
                     />
                   )}
                   {editingUserId === user.id && (
-                    <div className="mt-2 flex gap-2">
-                      <input
+                    <div className="mt-2 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                      <TextInput
                         type="password"
                         placeholder="새 비밀번호"
                         value={editPassword}
                         onChange={(e) => setEditPassword(e.target.value)}
-                        className="flex-1 px-2 py-1 text-sm bg-gray-700 text-white rounded border border-gray-600"
+                        className="col-span-2 sm:col-span-1"
+                        aria-label="새 비밀번호"
                       />
                       <button
                         onClick={() => handleSavePassword(user.id)}
-                        className="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                        className="min-h-11 rounded-lg bg-emerald-700 px-3 text-sm text-white hover:bg-emerald-800"
                       >
                         저장
                       </button>
@@ -303,7 +306,7 @@ export function UserList({
                           setEditingUserId(null);
                           setEditPassword('');
                         }}
-                        className="px-2 py-1 text-xs bg-gray-600 text-white rounded hover:bg-gray-700"
+                        className="min-h-11 rounded-lg bg-gray-700 px-3 text-sm text-white hover:bg-gray-600"
                       >
                         취소
                       </button>

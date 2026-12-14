@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import { SearchField } from '@/shared/ui/SearchField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -378,11 +379,10 @@ export function BackupView() {
                   value={search}
                   onChange={setSearch}
                 />
-                <select
+                <SelectField
                   aria-label="대상 상태"
                   value={state}
                   onChange={(event) => setState(event.target.value)}
-                  className="h-11 min-w-0 rounded-lg border border-gray-700 bg-gray-900 px-2 text-sm text-white"
                 >
                   <option value="all">모든 상태</option>
                   <option value="failed">최근 실패</option>
@@ -391,7 +391,7 @@ export function BackupView() {
                   <option value="pending">실행 전</option>
                   <option value="unknown">결과 미확인</option>
                   <option value="paused">일시 중지</option>
-                </select>
+                </SelectField>
               </div>
               {visible.length === 0 && (
                 <div className="py-5 text-center text-sm text-gray-400">

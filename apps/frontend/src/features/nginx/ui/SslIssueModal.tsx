@@ -1,10 +1,6 @@
+import { ChoiceInput, TextInput } from '@/shared/ui/FormControls';
 import { Lock } from 'lucide-react';
-import {
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-} from '@/shared/ui';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 
 interface SslIssueModalProps {
   certForm: { domain: string; email: string; mode: string };
@@ -13,8 +9,6 @@ interface SslIssueModalProps {
   onClose: () => void;
   onSubmit: () => void;
 }
-
-const FIELD_CLASS = dialogInputClass('green');
 
 const MODES = [
   { value: 'webroot', label: 'Webroot' },
@@ -49,7 +43,7 @@ export function SslIssueModal({
             type="button"
             onClick={onSubmit}
             disabled={issuing}
-            className={dialogButtonClass('green')}
+            className={dialogButtonClass('primary')}
           >
             {issuing ? '발급 중...' : '발급'}
           </button>
@@ -61,9 +55,9 @@ export function SslIssueModal({
           <label htmlFor="ssl-issue-domain" className={DIALOG_LABEL_CLASS}>
             도메인
           </label>
-          <input
+          <TextInput
             id="ssl-issue-domain"
-            className={FIELD_CLASS}
+
             placeholder="예: app.example.com"
             value={certForm.domain}
             onChange={(e) =>
@@ -75,10 +69,10 @@ export function SslIssueModal({
           <label htmlFor="ssl-issue-email" className={DIALOG_LABEL_CLASS}>
             이메일 (Let's Encrypt 알림)
           </label>
-          <input
+          <TextInput
             id="ssl-issue-email"
             type="email"
-            className={FIELD_CLASS}
+
             placeholder="admin@example.com"
             value={certForm.email}
             onChange={(e) =>
@@ -94,13 +88,12 @@ export function SslIssueModal({
                 key={mode.value}
                 className="flex cursor-pointer items-center gap-2 text-sm text-gray-300"
               >
-                <input
+                <ChoiceInput
                   type="radio"
                   checked={certForm.mode === mode.value}
                   onChange={() =>
                     setCertForm({ ...certForm, mode: mode.value })
                   }
-                  className="h-4 w-4 accent-green-500"
                 />
                 {mode.label}
               </label>

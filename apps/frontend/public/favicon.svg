@@ -1,38 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <!-- Background -->
-  <rect width="32" height="32" rx="6" fill="#030712"/>
-
-  <!-- Server unit 1 (top) -->
-  <rect x="3" y="5" width="26" height="9" rx="2" fill="#0f172a"/>
-  <rect x="3.5" y="5.5" width="25" height="8" rx="1.5" stroke="#1e293b" stroke-width="0.5"/>
-
-  <!-- Status LEDs — green (active) -->
-  <circle cx="8" cy="9.5" r="2.2" fill="#22c55e"/>
-  <circle cx="8" cy="9.5" r="1.1" fill="#86efac"/>
-
-  <circle cx="13.5" cy="9.5" r="1.4" fill="#22c55e" opacity="0.7"/>
-
-  <!-- Drive bay slots top -->
-  <rect x="18.5" y="7" width="8" height="2" rx="1" fill="#1e293b"/>
-  <rect x="18.5" y="10" width="8" height="1.5" rx="0.75" fill="#1e293b"/>
-
-  <!-- Server unit 2 (bottom) -->
-  <rect x="3" y="17" width="26" height="9" rx="2" fill="#0f172a"/>
-  <rect x="3.5" y="17.5" width="25" height="8" rx="1.5" stroke="#1e293b" stroke-width="0.5"/>
-
-  <!-- Status LEDs — blue -->
-  <circle cx="8" cy="21.5" r="2.2" fill="#3b82f6"/>
-  <circle cx="8" cy="21.5" r="1.1" fill="#93c5fd"/>
-
-  <circle cx="13.5" cy="21.5" r="1.4" fill="#3b82f6" opacity="0.7"/>
-
-  <!-- Drive bay slots bottom -->
-  <rect x="18.5" y="19" width="8" height="2" rx="1" fill="#1e293b"/>
-  <rect x="18.5" y="22" width="8" height="1.5" rx="0.75" fill="#1e293b"/>
-
-  <!-- Rack mount screw dots -->
-  <circle cx="5" cy="7" r="0.8" fill="#334155"/>
-  <circle cx="5" cy="12" r="0.8" fill="#334155"/>
-  <circle cx="5" cy="19" r="0.8" fill="#334155"/>
-  <circle cx="5" cy="24" r="0.8" fill="#334155"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#020410"/>
+  <g id="mark" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path id="rim" pathLength="1" d="M41 12 31 6 9 19v26l22 13 22-13" stroke="#e2e8f0" stroke-width="4.5"/>
+    <path id="initial" d="M22 21v22M40 26 30 32l23 13" stroke="#67e8f9" stroke-width="5.5"/>
+    <g id="crystal">
+      <path d="M47 12 58 6 56 17 45 23Z" fill="#a5f3fc"/>
+      <path d="M45 23 58 6 56 17Z" fill="#22d3ee"/>
+    </g>
+  </g>
 </svg>

@@ -51,7 +51,7 @@ export function AuditExportDialog({ state, onClose }: Props) {
               onClick={() => void handleExport(format)}
               disabled={exporting !== null}
               className={dialogButtonClass(
-                format === 'csv' ? 'emerald' : 'neutral',
+                format === 'csv' ? 'primary' : 'neutral',
               )}
             >
               {exporting === format

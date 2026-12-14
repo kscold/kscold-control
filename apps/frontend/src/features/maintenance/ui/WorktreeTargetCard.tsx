@@ -343,7 +343,7 @@ export function WorktreeTargetCard({
             </button>
             <button
               type="button"
-              className={dialogButtonClass('red')}
+              className={dialogButtonClass('danger')}
               disabled={confirmation === 'run' ? blocked : unavailable}
               onClick={() => void confirm()}
             >

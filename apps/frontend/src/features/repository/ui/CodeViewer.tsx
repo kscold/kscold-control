@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import { useMemo, useState } from 'react';
 import { Check, Copy, FileText, Loader2, GitCompare } from 'lucide-react';
 import hljs from 'highlight.js/lib/common';
@@ -221,11 +222,11 @@ function VersionComparison({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-gray-800 px-3 py-1">
         <span className="shrink-0 text-xs text-gray-400">비교 기준</span>
-        <select
+        <SelectField
           aria-label="비교할 버전"
           value={versionId}
           onChange={(event) => setChoice(event.target.value)}
-          className="h-11 min-w-0 flex-1 bg-gray-900 px-1 text-xs text-gray-100"
+          className="flex-1"
         >
           {versions.map((version, index) => (
             <option key={version.id} value={version.id}>
@@ -233,7 +234,7 @@ function VersionComparison({
               {index === 0 ? ' (최신)' : ''}
             </option>
           ))}
-        </select>
+        </SelectField>
       </div>
       <FileComparison
         key={versionId}

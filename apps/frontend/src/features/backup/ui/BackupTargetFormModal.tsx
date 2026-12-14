@@ -1,3 +1,4 @@
+import { ChoiceInput, TextInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Dialog, FormError, dialogButtonClass } from '@/shared/ui';
@@ -73,10 +74,8 @@ function Field({ id, label, hint, children }: FieldProps) {
   );
 }
 
-const FIELD_CLASS =
-  'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:text-gray-500';
-const LABEL_CLASS = 'text-xs font-medium text-gray-300';
-const HINT_CLASS = 'text-[11px] leading-4 text-gray-500';
+const LABEL_CLASS = 'form-label';
+const HINT_CLASS = 'text-xs leading-5 text-gray-400';
 
 /**
  * 백업 대상 등록·수정 모달
@@ -196,7 +195,7 @@ export function BackupTargetFormModal({
           <button
             type="submit"
             disabled={submitting}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {submitting ? '저장 중…' : isEdit ? '저장' : '대상 추가'}
           </button>
@@ -213,7 +212,7 @@ export function BackupTargetFormModal({
               : '백업이 저장되는 폴더 이름으로 쓰이며, 등록한 뒤에는 바꿀 수 없습니다.'
           }
         >
-          <input
+          <TextInput
             id="backup-target-name"
             type="text"
             value={form.name}
@@ -222,19 +221,18 @@ export function BackupTargetFormModal({
             disabled={isEdit}
             autoFocus={!isEdit}
             aria-describedby="backup-target-name-hint"
-            className={`${FIELD_CLASS} font-mono`}
+            className="font-mono"
           />
         </Field>
 
         <Field id="backup-target-description" label="설명 (선택)">
-          <input
+          <TextInput
             id="backup-target-description"
             type="text"
             value={form.description}
             onChange={(event) => update('description', event.target.value)}
             placeholder="예: 운영 DB (Atlas)"
             maxLength={500}
-            className={FIELD_CLASS}
           />
         </Field>
 
@@ -255,7 +253,7 @@ export function BackupTargetFormModal({
           }
         >
           <div className="relative">
-            <input
+            <TextInput
               id="backup-target-uri"
               type={showUri ? 'text' : 'password'}
               value={form.uri}
@@ -268,13 +266,13 @@ export function BackupTargetFormModal({
               autoComplete="new-password"
               spellCheck={false}
               aria-describedby="backup-target-uri-hint"
-              className={`${FIELD_CLASS} pr-10 font-mono`}
+              className="font-mono pr-11"
             />
             <button
               type="button"
               onClick={() => setShowUri((visible) => !visible)}
               aria-label={showUri ? '접속 URI 가리기' : '접속 URI 보기'}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 hover:text-white"
+              className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-gray-400 hover:text-white"
             >
               {showUri ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
@@ -287,13 +285,12 @@ export function BackupTargetFormModal({
             label="매일 실행 시각"
             hint={`${timeZone} 기준`}
           >
-            <input
+            <TextInput
               id="backup-target-schedule-time"
               type="time"
               value={form.scheduleTime}
               onChange={(event) => update('scheduleTime', event.target.value)}
               aria-describedby="backup-target-schedule-time-hint"
-              className={FIELD_CLASS}
             />
           </Field>
 
@@ -302,7 +299,7 @@ export function BackupTargetFormModal({
             label="보관 기간 (일)"
             hint="새 백업이 성공한 뒤 이보다 오래된 백업을 지웁니다."
           >
-            <input
+            <TextInput
               id="backup-target-retention-days"
               type="number"
               min={1}
@@ -310,7 +307,6 @@ export function BackupTargetFormModal({
               value={form.retentionDays}
               onChange={(event) => update('retentionDays', event.target.value)}
               aria-describedby="backup-target-retention-days-hint"
-              className={FIELD_CLASS}
             />
           </Field>
         </div>
@@ -320,14 +316,14 @@ export function BackupTargetFormModal({
           label="덤프 이미지"
           hint="mongodump 를 실행할 Docker 이미지입니다. 서버 버전에 맞춰 바꿀 수 있습니다."
         >
-          <input
+          <TextInput
             id="backup-target-dump-image"
             type="text"
             value={form.dumpImage}
             onChange={(event) => update('dumpImage', event.target.value)}
             spellCheck={false}
             aria-describedby="backup-target-dump-image-hint"
-            className={`${FIELD_CLASS} font-mono`}
+            className="font-mono"
           />
         </Field>
 
@@ -336,25 +332,25 @@ export function BackupTargetFormModal({
           label="접속 컨테이너 (선택)"
           hint="포트를 공개하지 않은 컨테이너의 DB 일 때 컨테이너 이름을 적습니다. 그 안의 127.0.0.1 로 접속합니다."
         >
-          <input
+          <TextInput
             id="backup-target-network-container"
             type="text"
             value={form.networkContainer}
             onChange={(event) => update('networkContainer', event.target.value)}
             spellCheck={false}
             aria-describedby="backup-target-network-container-hint"
-            className={`${FIELD_CLASS} font-mono`}
+            className="font-mono"
           />
         </Field>
 
         <div className="flex items-start gap-2.5 rounded-lg border border-gray-800 bg-gray-950/50 px-3 py-2.5">
-          <input
+          <ChoiceInput
             id="backup-target-enabled"
             type="checkbox"
             checked={form.enabled}
             onChange={(event) => update('enabled', event.target.checked)}
             aria-describedby="backup-target-enabled-hint"
-            className="mt-0.5 h-4 w-4 rounded border-gray-600 bg-gray-900 accent-emerald-500"
+            className="mt-0.5"
           />
           <div>
             <label

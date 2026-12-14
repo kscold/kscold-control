@@ -1,3 +1,4 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import type { RefObject } from 'react';
 
 interface OtpInputProps {
@@ -16,7 +17,7 @@ export function OtpInput({
   inputRef,
 }: OtpInputProps) {
   return (
-    <input
+    <TextInput
       ref={inputRef}
       id={id}
       type="text"

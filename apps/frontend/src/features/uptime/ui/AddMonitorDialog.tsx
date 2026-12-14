@@ -1,11 +1,7 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { useState, type FormEvent } from 'react';
 import { Activity } from 'lucide-react';
-import {
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-  FormError,
-} from '@/shared/ui';
+import { Dialog, dialogButtonClass, FormError } from '@/shared/ui';
 import { uptimeService } from '../api/uptime.service';
 
 const INTERVALS = [30, 60, 300] as const;
@@ -92,7 +88,7 @@ export function AddMonitorDialog({
           <button
             type="submit"
             disabled={busy}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {busy ? '확인 중…' : '추가'}
           </button>
@@ -102,18 +98,18 @@ export function AddMonitorDialog({
       <fieldset className="min-w-0 space-y-3" disabled={busy}>
         <label className="block text-xs text-gray-400">
           이름
-          <input
+          <TextInput
             required
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="예: 블로그"
-            className={`mt-1 ${dialogInputClass('emerald')}`}
+            className="mt-1"
           />
         </label>
         <label className="block text-xs text-gray-400">
           주소
-          <input
+          <TextInput
             required
             type="url"
             maxLength={500}
@@ -121,7 +117,7 @@ export function AddMonitorDialog({
             autoCapitalize="off"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            className={`mt-1 ${dialogInputClass('emerald')}`}
+            className="mt-1"
           />
         </label>
         <fieldset className="text-xs text-gray-400">

@@ -1,10 +1,6 @@
+import { TextInput, SelectField } from '@/shared/ui/FormControls';
 import { useState } from 'react';
-import {
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-} from '@/shared/ui';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 import { TTL_OPTIONS, type CreateIpBanInput } from '../model/security.types';
 
 interface Props {
@@ -12,8 +8,6 @@ interface Props {
   onClose: () => void;
   onCreate: (input: CreateIpBanInput) => Promise<void>;
 }
-
-const FIELD_CLASS = dialogInputClass('blue');
 
 export function AddBanModal({ open, onClose, onCreate }: Props) {
   const [ip, setIp] = useState('');
@@ -67,7 +61,7 @@ export function AddBanModal({ open, onClose, onCreate }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className={dialogButtonClass('red')}
+            className={dialogButtonClass('danger')}
           >
             {submitting ? '적용 중…' : '차단 추가'}
           </button>
@@ -79,14 +73,14 @@ export function AddBanModal({ open, onClose, onCreate }: Props) {
           <label htmlFor="add-ban-ip" className={DIALOG_LABEL_CLASS}>
             IP 주소
           </label>
-          <input
+          <TextInput
             id="add-ban-ip"
             type="text"
             inputMode="decimal"
             value={ip}
             onChange={(e) => setIp(e.target.value)}
             placeholder="예: 203.0.113.42"
-            className={FIELD_CLASS}
+
             autoFocus
           />
         </div>
@@ -95,13 +89,12 @@ export function AddBanModal({ open, onClose, onCreate }: Props) {
           <label htmlFor="add-ban-reason" className={DIALOG_LABEL_CLASS}>
             차단 사유 (선택)
           </label>
-          <input
+          <TextInput
             id="add-ban-reason"
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="예: login 브루트포스 감지"
-            className={FIELD_CLASS}
           />
         </div>
 
@@ -109,18 +102,17 @@ export function AddBanModal({ open, onClose, onCreate }: Props) {
           <label htmlFor="add-ban-ttl" className={DIALOG_LABEL_CLASS}>
             만료 시간
           </label>
-          <select
+          <SelectField
             id="add-ban-ttl"
             value={ttlMinutes}
             onChange={(e) => setTtlMinutes(Number(e.target.value))}
-            className={FIELD_CLASS}
           >
             {TTL_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
 
         {error && (

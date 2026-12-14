@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
 import { Eye, PlayCircle } from 'lucide-react';
 import { formatBytes } from '@/shared/lib';
@@ -100,12 +101,11 @@ export function DockerCleanupCategoryCard({
             selectable && !isReadOnly ? (
               <li key={item.id}>
                 <label className="flex cursor-pointer items-center gap-3">
-                  <input
+                  <ChoiceInput
                     type="checkbox"
                     aria-label={`${item.label} 고르기`}
                     checked={selectedIds.includes(item.id)}
                     onChange={() => toggle(item.id)}
-                    className="h-4 w-4 shrink-0 accent-amber-500"
                   />
                   <ul className="min-w-0 flex-1">
                     <DockerCleanupItemRow item={item} />

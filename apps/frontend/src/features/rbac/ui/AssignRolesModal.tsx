@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/shared/ui/FormControls';
 import { useState, useEffect } from 'react';
 import type { User, Role } from '@/entities/user';
 import { Dialog, dialogButtonClass } from '@/shared/ui';
@@ -61,7 +62,7 @@ export function AssignRolesModal({
           <button
             type="button"
             onClick={handleAssign}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             저장
           </button>
@@ -74,11 +75,11 @@ export function AssignRolesModal({
             key={role.id}
             className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-800 bg-gray-950/60 p-3 transition hover:border-gray-700 hover:bg-gray-800/60"
           >
-            <input
+            <ChoiceInput
               type="checkbox"
               checked={selectedRoleIds.includes(role.id)}
               onChange={(e) => toggleRole(role.id, e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-blue-500"
+              className="mt-0.5"
             />
             <div className="min-w-0">
               <div className="break-words font-medium text-white">

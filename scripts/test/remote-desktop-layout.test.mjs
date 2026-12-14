@@ -85,7 +85,11 @@ test(
       .poll(async () => (await target.boundingBox()).width)
       .toBe(1440);
     await page.getByRole('button', { name: '클립보드', exact: true }).click();
-    await expect(page.getByLabel('클립보드 텍스트')).toBeVisible();
+    const clipboard = page.getByLabel('클립보드 텍스트');
+    await expect(clipboard).toBeVisible();
+    await clipboard.fill('첫째 줄\n둘째 줄');
+    await expect(clipboard).toHaveValue('첫째 줄\n둘째 줄');
+    await expect(clipboard).toHaveCSS('border-radius', '8px');
     await expect
       .poll(async () => (await target.boundingBox()).height)
       .toBe(900);

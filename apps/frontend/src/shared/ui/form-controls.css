@@ -1,0 +1,274 @@
+/* Hallmark · component: form controls · genre: modern-minimal · theme: brand · states: 8 · v2.0.0 */
+/* Hallmark · critique: 같은 높이와 고정된 아이콘 여백으로 입력값이 바뀌어도 정렬을 유지한다. */
+:root {
+  --control-height: 2.75rem;
+  --control-radius: 0.5rem;
+  --control-surface: #0a1220;
+  --control-hover: #101e2d;
+  --control-pressed: #060d18;
+  --control-text: var(--color-slate-50);
+  --control-muted: var(--color-slate-400);
+  --control-border: #647992;
+  --control-focus: var(--color-cyan-300);
+  --control-error: var(--color-rose-400);
+  --control-success: var(--color-emerald-400);
+  --control-label: var(--color-slate-200);
+  --control-ink: #07101c;
+  --control-page: #020410;
+  --control-panel: #0b1424;
+  --control-divider: var(--color-slate-700);
+}
+@layer components {
+  .auth-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    place-items: center;
+    padding: 1rem;
+    background: var(--control-page);
+  }
+  .auth-panel {
+    width: min(100%, 27rem);
+    min-width: 0;
+    border: 1px solid var(--control-divider);
+    border-radius: var(--control-radius);
+    background: var(--control-panel);
+    color: var(--control-text);
+    padding: clamp(1.25rem, 5%, 2rem);
+  }
+  .auth-description,
+  .auth-modes {
+    color: var(--control-muted);
+  }
+  .auth-modes {
+    position: relative;
+    border-bottom: 1px solid var(--control-divider);
+  }
+  .auth-modes::after {
+    content: '';
+    position: absolute;
+    inset: auto auto -1px 0;
+    width: 50%;
+    height: 2px;
+    background: var(--control-focus);
+    pointer-events: none;
+  }
+  .auth-modes:has(button:last-child[aria-pressed='true'])::after {
+    transform: translateX(100%);
+  }
+  .auth-modes button[aria-pressed='true'] {
+    color: var(--control-focus);
+    font-weight: 600;
+  }
+  .auth-modes button:focus-visible {
+    outline: 2px solid var(--control-focus);
+    outline-offset: 2px;
+  }
+  .auth-modes button:active {
+    background: var(--control-pressed);
+    color: var(--control-text);
+  }
+  @media (hover: hover) {
+    .auth-modes button[aria-pressed='false']:hover {
+      background: var(--control-hover);
+      color: var(--control-text);
+    }
+  }
+  .auth-error {
+    color: var(--control-error);
+    border-color: var(--control-error);
+  }
+  .form-primary {
+    min-height: var(--control-height);
+    border-radius: var(--control-radius);
+    color: var(--control-ink);
+    background: var(--control-focus);
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+  @media (hover: hover) {
+    .form-primary:enabled:hover {
+      background: var(--color-cyan-200);
+    }
+  }
+  .form-primary:enabled:active {
+    background: var(--color-cyan-400);
+  }
+  .form-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .form-primary[aria-busy='true'] {
+    cursor: progress;
+  }
+  .form-primary:focus-visible {
+    outline: 2px solid var(--control-focus);
+    outline-offset: 3px;
+  }
+  .form-control,
+  .form-select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .form-control {
+    box-sizing: border-box;
+    height: var(--control-height);
+    padding: 0 0.75rem;
+    border: 1px solid var(--control-border);
+    border-radius: var(--control-radius);
+    background-color: var(--control-surface);
+    color: var(--control-text);
+    caret-color: var(--control-focus);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+    outline-offset: -2px;
+  }
+  @media (min-width: 48rem) and (pointer: fine) {
+    .form-control {
+      font-size: 0.875rem;
+    }
+  }
+  .form-control::placeholder {
+    color: var(--control-muted);
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .form-control:enabled:hover,
+    .form-control.is-hover {
+      background-color: var(--control-hover);
+    }
+  }
+  .form-control:enabled:active,
+  .form-control.is-active {
+    background-color: var(--control-pressed);
+  }
+  .form-control:focus-visible,
+  .form-control.is-focus,
+  .form-choice:focus-visible {
+    outline: 2px solid var(--control-focus);
+  }
+  .form-control[aria-invalid='true'],
+  .form-control:user-invalid {
+    border-color: var(--control-error);
+  }
+  .form-control[data-state='success'] {
+    border-color: var(--control-success);
+  }
+  .form-control[aria-busy='true'] {
+    cursor: progress;
+  }
+  .form-control:disabled,
+  .form-choice:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  textarea.form-control {
+    height: auto;
+    min-height: 6rem;
+    padding-block: 0.625rem;
+    resize: vertical;
+  }
+  .form-control:is([type='date'], [type='time'], [type='datetime-local']) {
+    appearance: none;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+    padding-inline: 0.5rem;
+  }
+  .form-control::-webkit-date-and-time-value {
+    text-align: start;
+    min-height: 1.5em;
+  }
+  .form-control::-webkit-datetime-edit {
+    min-width: 0;
+    padding: 0;
+  }
+  .form-control::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    margin: 0;
+  }
+  .form-select {
+    position: relative;
+  }
+  .form-select:has(> svg) select {
+    appearance: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: 0.625rem 1.875rem;
+  }
+  .form-select select[multiple],
+  .form-select select[size]:not([size='1']):not([size='0']) {
+    height: auto;
+    min-height: var(--control-height);
+  }
+  .form-select > svg {
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--control-muted);
+    pointer-events: none;
+  }
+  .form-select select:disabled + svg {
+    color: var(--control-border);
+  }
+  .form-choice {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    flex-shrink: 0;
+    accent-color: var(--control-focus);
+    outline-offset: 3px;
+  }
+  .form-label {
+    display: block;
+    min-width: 0;
+    margin-bottom: 0.375rem;
+    color: var(--control-label);
+    font-size: 0.875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  .form-search .form-control {
+    padding-inline: 2.375rem var(--control-height);
+  }
+  .form-search input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .form-search button:focus-visible {
+    outline: 2px solid var(--control-focus);
+    outline-offset: -4px;
+  }
+  .form-search:focus-within > svg,
+  .form-select select:focus-visible + svg {
+    color: var(--control-focus);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .form-control,
+    .auth-modes button,
+    .form-primary {
+      transition:
+        background-color 140ms ease-out,
+        border-color 140ms ease-out;
+    }
+    .form-search > svg,
+    .form-select > svg {
+      transition: color 140ms ease-out;
+    }
+    .auth-modes::after {
+      transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1);
+    }
+  }
+  @media (forced-colors: active) {
+    .form-select:has(> svg) select {
+      appearance: auto;
+      padding-inline-end: 0.5rem;
+    }
+    .form-select > svg {
+      display: none;
+    }
+  }
+}

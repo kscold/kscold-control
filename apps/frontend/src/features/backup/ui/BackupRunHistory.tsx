@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import type { Ref } from 'react';
 import { ArrowUp, History, Loader2, RefreshCw } from 'lucide-react';
 import { formatBytes } from '@/shared/lib';
@@ -25,9 +26,6 @@ interface BackupRunHistoryProps {
   retry: () => void;
   onBack: () => void;
 }
-
-const selectClass =
-  'h-11 min-w-0 w-full rounded-lg border border-gray-700 bg-gray-900 px-2 text-sm text-gray-100 focus-visible:ring-2 focus-visible:ring-emerald-400';
 
 export function BackupRunHistory({
   sectionRef,
@@ -100,10 +98,9 @@ export function BackupRunHistory({
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
         <label className="col-span-2 flex min-w-0 flex-col gap-1 text-xs text-gray-400 sm:col-span-1">
           대상
-          <select
+          <SelectField
             value={filter}
             onChange={(event) => onFilterChange(event.target.value)}
-            className={selectClass}
           >
             <option value={ALL_TARGETS}>전체 대상</option>
             {targets.map((target) => (
@@ -111,35 +108,33 @@ export function BackupRunHistory({
                 {target.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
         <label className="flex min-w-0 flex-col gap-1 text-xs text-gray-400">
           결과
-          <select
+          <SelectField
             value={status}
             onChange={(event) => onStatusChange(event.target.value)}
-            className={selectClass}
           >
             <option value="all">전체 결과</option>
             <option value="failed">실패</option>
             <option value="running">실행 중</option>
             <option value="success">성공</option>
             <option value="unknown">결과 미확인</option>
-          </select>
+          </SelectField>
         </label>
         <label className="flex min-w-0 flex-col gap-1 text-xs text-gray-400">
           조회 범위
-          <select
+          <SelectField
             value={limit}
             onChange={(event) => onLimitChange(Number(event.target.value))}
-            className={selectClass}
           >
             {HISTORY_LIMITS.map((count) => (
               <option key={count} value={count}>
                 최근 {count}건
               </option>
             ))}
-          </select>
+          </SelectField>
         </label>
       </div>
       {error && (

@@ -1,5 +1,6 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { Check, RefreshCw, Server } from 'lucide-react';
-import { DIALOG_LABEL_CLASS, dialogInputClass } from '@/shared/ui';
+import { DIALOG_LABEL_CLASS } from '@/shared/ui';
 import { SearchField } from '@/shared/ui/SearchField';
 import { useNginxUpstreams } from '../model/useNginxUpstreams';
 
@@ -24,9 +25,9 @@ export function UpstreamField({ value, onChange }: UpstreamFieldProps) {
           </span>
         )}
       </div>
-      <input
+      <TextInput
         id="site-form-upstream"
-        className={`${dialogInputClass('blue')} min-h-11`}
+
         placeholder="예: https://app.example.com"
         autoCapitalize="none"
         spellCheck={false}

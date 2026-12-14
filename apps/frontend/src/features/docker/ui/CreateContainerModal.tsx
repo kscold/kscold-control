@@ -1,9 +1,5 @@
-import {
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-} from '@/shared/ui';
+import { SelectField, TextInput } from '@/shared/ui/FormControls';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 
 interface ContainerConfig {
   name: string;
@@ -24,8 +20,6 @@ interface CreateContainerModalProps {
   onConfigChange: (updates: Partial<ContainerConfig>) => void;
   onCreate: () => void;
 }
-
-const FIELD_CLASS = dialogInputClass('blue');
 
 /**
  * compose로 새 Docker 인스턴스를 생성하는 모달
@@ -61,7 +55,7 @@ export function CreateContainerModal({
             type="button"
             onClick={onCreate}
             disabled={isCreating || isPreparing}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             {isCreating ? '생성 중...' : '생성'}
           </button>
@@ -79,13 +73,13 @@ export function CreateContainerModal({
           <label htmlFor="create-container-name" className={DIALOG_LABEL_CLASS}>
             인스턴스 이름
           </label>
-          <input
+          <TextInput
             id="create-container-name"
             type="text"
             value={config.name}
             onChange={(e) => onConfigChange({ name: e.target.value })}
             disabled={isPreparing}
-            className={FIELD_CLASS}
+
             placeholder="ubuntu-myproject"
           />
         </div>
@@ -97,17 +91,16 @@ export function CreateContainerModal({
           >
             이미지
           </label>
-          <select
+          <SelectField
             id="create-container-image"
             value={config.image}
             onChange={(e) => onConfigChange({ image: e.target.value })}
             disabled={isPreparing}
-            className={FIELD_CLASS}
           >
             <option value="ubuntu:22.04">Ubuntu 22.04 LTS</option>
             <option value="ubuntu:20.04">Ubuntu 20.04 LTS</option>
             <option value="ubuntu:24.04">Ubuntu 24.04 LTS</option>
-          </select>
+          </SelectField>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -118,7 +111,7 @@ export function CreateContainerModal({
             >
               CPU (cores)
             </label>
-            <input
+            <TextInput
               id="create-container-cpus"
               type="number"
               min="1"
@@ -128,7 +121,6 @@ export function CreateContainerModal({
                 onConfigChange({ cpus: parseInt(e.target.value) })
               }
               disabled={isPreparing}
-              className={FIELD_CLASS}
             />
           </div>
 
@@ -139,19 +131,18 @@ export function CreateContainerModal({
             >
               메모리
             </label>
-            <select
+            <SelectField
               id="create-container-memory"
               value={config.memory}
               onChange={(e) => onConfigChange({ memory: e.target.value })}
               disabled={isPreparing}
-              className={FIELD_CLASS}
             >
               <option value="1g">1GB</option>
               <option value="2g">2GB</option>
               <option value="4g">4GB</option>
               <option value="8g">8GB</option>
               <option value="16g">16GB</option>
-            </select>
+            </SelectField>
           </div>
         </div>
 
@@ -163,7 +154,7 @@ export function CreateContainerModal({
             >
               SSH 포트
             </label>
-            <input
+            <TextInput
               id="create-container-ssh-port"
               type="number"
               min="2222"
@@ -173,7 +164,6 @@ export function CreateContainerModal({
                 onConfigChange({ sshPort: parseInt(e.target.value) })
               }
               disabled={isPreparing}
-              className={FIELD_CLASS}
             />
           </div>
 
@@ -184,7 +174,7 @@ export function CreateContainerModal({
             >
               HTTP 포트
             </label>
-            <input
+            <TextInput
               id="create-container-http-port"
               type="number"
               min="8001"
@@ -194,7 +184,6 @@ export function CreateContainerModal({
                 onConfigChange({ httpPort: parseInt(e.target.value) })
               }
               disabled={isPreparing}
-              className={FIELD_CLASS}
             />
           </div>
         </div>

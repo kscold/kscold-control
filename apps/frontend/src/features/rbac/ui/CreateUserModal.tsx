@@ -1,10 +1,6 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
-import {
-  DIALOG_INPUT_CLASS,
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-} from '@/shared/ui';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 
 interface CreateUserModalProps {
   show: boolean;
@@ -55,7 +51,7 @@ export function CreateUserModal({
           <button
             type="button"
             onClick={handleCreate}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             생성
           </button>
@@ -67,26 +63,24 @@ export function CreateUserModal({
           <label htmlFor="create-user-email" className={DIALOG_LABEL_CLASS}>
             이메일
           </label>
-          <input
+          <TextInput
             id="create-user-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="user@example.com"
-            className={DIALOG_INPUT_CLASS}
           />
         </div>
         <div>
           <label htmlFor="create-user-password" className={DIALOG_LABEL_CLASS}>
             비밀번호
           </label>
-          <input
+          <TextInput
             id="create-user-password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="********"
-            className={DIALOG_INPUT_CLASS}
           />
         </div>
       </div>

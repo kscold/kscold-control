@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/shared/model';
+import { ControlMark } from '@/shared/ui/ControlMark';
 import type { NavigationItem } from './navigation';
 
 const TABLET = '(min-width: 48rem) and (max-width: 63.999rem)';
@@ -21,18 +22,19 @@ export function DesktopNavigation({ items }: { items: NavigationItem[] }) {
 
   const toggle = compact ? '메뉴 펼치기' : '메뉴 접기';
   const ToggleIcon = compact ? PanelLeftOpen : PanelLeftClose;
-  const row = `flex w-full items-center rounded-lg text-sm ${compact ? 'justify-center min-h-11' : 'min-h-10 gap-3 px-3'}`;
+  const row = `flex w-full items-center rounded-lg text-sm motion-safe:transition-colors ${compact ? 'justify-center min-h-11' : 'min-h-10 gap-3 px-3'}`;
   const inactive = 'text-gray-300 hover:bg-gray-800 hover:text-white';
   const link = (active: boolean, keys = false) =>
-    `${row} ${!active ? inactive : keys ? 'bg-amber-400 text-gray-950' : 'bg-blue-600 text-white'}`;
+    `${row} ${!active ? inactive : keys ? 'bg-amber-400 text-gray-950' : 'bg-cyan-300/10 font-medium text-cyan-200 inset-ring inset-ring-cyan-300/25'}`;
 
   return (
     <aside
       className={`hidden h-dvh shrink-0 flex-col border-r border-gray-800 bg-gray-900 md:flex ${compact ? 'w-[4.5rem]' : 'w-60'}`}
     >
       <div className="flex items-center justify-center gap-1 border-b border-gray-800 p-3">
+        {!compact && <ControlMark size={32} />}
         <div className={compact ? 'sr-only' : 'min-w-0 flex-1 pl-1'}>
-          <h1 className="text-lg font-bold text-white">kscold-control</h1>
+          <h1 className="text-base font-bold text-white">kscold-control</h1>
           <p
             className="mt-1 truncate text-xs text-gray-400"
             title={user?.email}

@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { Search, X } from 'lucide-react';
+import { TextInput } from './FormControls';
 
 interface SearchFieldProps {
   label: string;
@@ -29,13 +30,13 @@ export function SearchField({
   }
 
   return (
-    <div className="relative flex h-11 min-w-0 flex-1 items-center rounded-lg border border-gray-700 bg-gray-900 focus-within:border-blue-400">
+    <div className="form-search relative flex h-11 min-w-0 flex-1 items-center">
       <Search
         size={16}
         aria-hidden="true"
         className="pointer-events-none absolute left-3 text-gray-400"
       />
-      <input
+      <TextInput
         ref={input}
         type="search"
         aria-label={label}
@@ -53,7 +54,6 @@ export function SearchField({
           event.stopPropagation();
           clear();
         }}
-        className={`h-full w-full min-w-0 bg-transparent pl-9 text-base text-white outline-none placeholder:text-gray-400 sm:text-sm [&::-webkit-search-cancel-button]:hidden ${value ? 'pr-11' : 'pr-2'}`}
       />
       {value && (
         <button
@@ -63,7 +63,10 @@ export function SearchField({
           className="absolute inset-y-0 right-0 grid w-11 place-items-center text-gray-400 hover:text-white"
           onClick={clear}
         >
-          <X size={16} />
+          <X
+            size={16}
+            className="motion-safe:animate-in fade-in zoom-in-90 duration-150"
+          />
         </button>
       )}
     </div>

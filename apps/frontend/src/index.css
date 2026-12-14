@@ -1,28 +1,15 @@
 /* CSS @import 규칙: 모든 @import는 다른 문장보다 먼저 와야 한다 (@font-face 포함) */
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import './shared/ui/control-mark.css';
+@import './shared/ui/form-controls.css';
 
-/* 글꼴·애니메이션은 테마 변수로 두어 font-sans·font-mono·animate-* 유틸리티가 그대로 쓰게 한다 */
 @theme {
   --font-sans:
     'IBM Plex Sans KR', 'Pretendard Variable', 'Pretendard', 'Inter',
     -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, monospace;
-
-  --animate-fade-in: fade-in 150ms ease-out;
-  --animate-sheet-in: sheet-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes sheet-in {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-  }
 }
 
 /* D2Coding — 한글 글리프가 정확히 2셀 폭이라 xterm Unicode11 (CJK = 2cells) 와 정렬이 맞는다 */
@@ -58,12 +45,29 @@
      iOS Safari 는 viewport 의 user-scalable=no 를 무시하므로 touch-action 으로 막는다. */
   html,
   body {
+    overflow-x: clip;
     touch-action: pan-x pan-y;
     overscroll-behavior: none;
   }
 
   body {
     @apply bg-slate-900 text-slate-200 antialiased;
+  }
+
+  :where(
+    button,
+    a,
+    summary,
+    [role='button'],
+    input,
+    select,
+    textarea
+  ):focus-visible {
+    outline: 2px solid var(--control-focus);
+    outline-offset: -2px;
+  }
+  button:disabled {
+    cursor: not-allowed;
   }
 
   /* iOS Safari 는 16px 보다 작은 입력칸을 누르면 화면을 확대하고 되돌리지 않는다.
@@ -148,4 +152,3 @@
 main {
   overflow-wrap: anywhere;
 }
-

@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/shared/ui/FormControls';
 import { useId } from 'react';
 import { Download } from 'lucide-react';
 import { useAuthStore } from '@/shared/model';
@@ -82,12 +83,12 @@ export function RecoveryCodesPanel({
         htmlFor={checkboxId}
         className="flex cursor-pointer items-start gap-2 text-sm text-slate-200"
       >
-        <input
+        <ChoiceInput
           id={checkboxId}
           type="checkbox"
           checked={saved}
           onChange={(event) => onSavedChange(event.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400"
+          className="mt-0.5"
         />
         안전한 곳에 저장했습니다
       </label>

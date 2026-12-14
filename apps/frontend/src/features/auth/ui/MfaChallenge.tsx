@@ -1,3 +1,4 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { useId, useState } from 'react';
 import type { AuthenticatedLogin, MfaChallengeToken } from '@/shared/model';
 import { mfaService } from '../api/mfa.service';
@@ -78,7 +79,7 @@ export function MfaChallenge({
               inputRef={form.inputRef}
             />
           ) : (
-            <input
+            <TextInput
               ref={form.inputRef}
               id={codeId}
               type="text"
