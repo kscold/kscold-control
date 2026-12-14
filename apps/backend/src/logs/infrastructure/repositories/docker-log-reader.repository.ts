@@ -19,6 +19,7 @@ import {
 const execAsync = promisify(exec);
 const DOCKER_LOG_MAX_BUFFER = 50 * 1024 * 1024;
 const DOCKER_ARCHIVE_MAX_BUFFER = 200 * 1024 * 1024;
+const DOCKER_LOG_TIMEOUT_MS = 60_000;
 const NGINX_ACCESS_PATTERN =
   /(?:^|\s)\[[0-9]{2}\/[A-Za-z]{3}\/[0-9]{4}:[0-9:]{8}\s[+-][0-9]{4}\]\s"[A-Z]+ .* HTTP\/[0-9.]+"/;
 const NGINX_ERROR_PATTERN =
@@ -75,8 +76,10 @@ export class DockerLogReaderRepository implements IDockerLogReader {
 
       args.push(containerId);
 
+      // docker logs 가 끝나지 않으면 dockerd 가 계속 일하므로 시간 제한을 둔다
       const { stdout } = await execAsync(`docker ${args.join(' ')}`, {
         maxBuffer: DOCKER_LOG_MAX_BUFFER,
+        timeout: DOCKER_LOG_TIMEOUT_MS,
       });
       const lines = stdout.split('\n').filter((line) => line.trim());
       return this.applyFilters(lines, options);

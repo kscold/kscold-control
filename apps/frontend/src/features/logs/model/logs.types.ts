@@ -1,14 +1,5 @@
 export type LogType =
-  | 'backend'
-  | 'pm2'
-  | 'nginx-access'
-  | 'nginx-error'
-  | 'docker'
-  | 'blog-backend'
-  | 'blog-backend-err'
-  | 'blog-access'
-  | 'blog-frontend'
-  | 'blog-frontend-err';
+  'backend' | 'pm2' | 'nginx-access' | 'nginx-error' | 'docker';
 
 export type LogLineCount = number | 'all';
 export type DockerLogSince =
@@ -34,3 +25,35 @@ export interface DockerLogArchiveSource {
   modifiedAt: string;
   compressed: boolean;
 }
+
+/** 서버가 알려 주는 로그 읽는 방식 — 화면에서 출처 설명에만 쓴다 */
+export type LogSourceKind =
+  'control-out' | 'control-err' | 'docker' | 'container-file' | 'host-file';
+
+export interface LogSourceSummary {
+  id: string;
+  label: string;
+  kind: LogSourceKind;
+}
+
+export interface LogServiceSummary {
+  id: string;
+  name: string;
+  sources: LogSourceSummary[];
+}
+
+export interface LogServiceList {
+  services: LogServiceSummary[];
+  problems: string[];
+}
+
+export interface ServiceLogRead {
+  sourceId: string;
+  lines: number;
+  logs: string[];
+  error: string | null;
+  readAt: string;
+}
+
+export type LogLevel = 'error' | 'warn' | 'info';
+export type LogLevelFilter = 'all' | 'warn' | 'error';

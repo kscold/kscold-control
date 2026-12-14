@@ -9,11 +9,14 @@ import type {
 } from '../model/logs.types';
 import { useLogSources } from './useLogSources';
 import { LIVE_SOURCE_ID } from '../lib/logs.constants';
+import { stripAnsi } from '../lib/log-lines';
 
 interface UseLogsOptions {
   selectedContainer: string;
   selectedContainerName: string;
   loadDockerContainers: () => Promise<void>;
+  /** 처음 열 로그 종류. Docker 화면은 docker 로 열어 다른 로그를 먼저 읽지 않는다 */
+  initialType?: LogType;
 }
 
 type StreamStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'error';
@@ -73,8 +76,9 @@ export function useLogs({
   selectedContainer,
   selectedContainerName,
   loadDockerContainers,
+  initialType = 'backend',
 }: UseLogsOptions) {
-  const [logType, setLogType] = useState<LogType>('backend');
+  const [logType, setLogType] = useState<LogType>(initialType);
   const [logs, setLogs] = useState<string[]>([]);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -464,8 +468,10 @@ export function useLogs({
       : plainLogs;
   }, [plainLogs, searchTerm]);
 
-  const downloadLogs = () => {
-    const lines = searchTerm ? filteredLogs : logs;
+  /** visible 을 주면 화면에서 거른 줄을 그대로 받는다 (검색·수준 고르기) */
+  const downloadLogs = (visible?: { lines: string[]; filtered: boolean }) => {
+    const lines = visible?.lines ?? (searchTerm ? filteredLogs : logs);
+    const filtered = visible?.filtered ?? Boolean(searchTerm);
     if (!lines.length || logError || rangeError || isLoading) return;
     const metadata = [
       `# exportedAt: ${new Date().toISOString()}`,
@@ -484,7 +490,7 @@ export function useLogs({
       logType === 'docker' ? `# until: ${dockerWindow.until ?? 'none'}` : null,
       logType === 'docker' ? `# filter: ${dockerFilter}` : null,
       logType === 'docker' ? `# streamStatus: ${streamStatus}` : null,
-      searchTerm ? '# filtered: true' : null,
+      filtered ? '# filtered: true' : null,
       `# totalLines: ${lines.length}`,
     ]
       .filter(Boolean)
@@ -574,9 +580,4 @@ export function useLogs({
   };
 }
 
-// eslint-disable-next-line no-control-regex
-const ANSI_PATTERN = /\u001b\[[0-9;?]*[A-Za-z]/g;
-
-export function stripAnsi(line: string): string {
-  return line.replace(ANSI_PATTERN, '');
-}
+export { stripAnsi };

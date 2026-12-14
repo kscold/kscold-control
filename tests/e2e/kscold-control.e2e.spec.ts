@@ -95,9 +95,7 @@ test('로그 화면에서 Docker live와 archive 소스 패널을 렌더링한�
   await expect(
     page.getByRole('heading', { name: '시스템 로그' }),
   ).toBeVisible();
-  await page
-    .getByRole('combobox', { name: '로그 종류' })
-    .selectOption('docker');
+  await page.getByRole('tab', { name: 'Docker 컨테이너' }).click();
 
   await expect(page.getByRole('combobox', { name: '로그 원본' })).toHaveValue(
     'live',
@@ -105,7 +103,7 @@ test('로그 화면에서 Docker live와 archive 소스 패널을 렌더링한�
   await expect(
     page.getByRole('button', { name: '보관 목록 새로고침' }),
   ).toBeVisible();
-  const errors = page.getByRole('button', { name: '에러만' });
+  const errors = page.getByRole('button', { name: '오류 줄만' });
   await errors.click();
   await expect(errors).toHaveAttribute('aria-pressed', 'true');
 
@@ -114,7 +112,7 @@ test('로그 화면에서 Docker live와 archive 소스 패널을 렌더링한�
     .selectOption('custom');
   await expect(page.getByLabel('시작 시각')).toBeVisible();
   await expect(page.getByLabel('끝 시각')).toBeVisible();
-  await expect(page.getByRole('button', { name: '자동 갱신' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '실시간' })).toBeDisabled();
 });
 
 test('운영 기록 화면에서 보기와 기간, 분류의 선택을 바꾼다', async ({

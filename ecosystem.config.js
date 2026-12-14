@@ -96,6 +96,7 @@ module.exports = {
           'ORCA_APP_PROCESS',
           'UPTIME_DISCORD_WEBHOOK_URL',
           'BLOG_CONTAINER',
+          'LOG_SOURCES',
           'MONGO_BACKUP_CONTAINERS',
           'SSH_ALLOW_USERS_CONFIG',
           'SSH_ALLOW_USERS_HELPER',

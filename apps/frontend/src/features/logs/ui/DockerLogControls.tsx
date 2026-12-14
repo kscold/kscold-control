@@ -18,10 +18,10 @@ const ranges = [
   ['custom', '직접 범위'],
 ] as const;
 const filters = [
-  ['all', '전체'],
-  ['errors', '에러만'],
-  ['nginx-access', 'Access'],
-  ['nginx-error', 'Nginx Error'],
+  ['all', '전체 출력'],
+  ['errors', '오류 줄만'],
+  ['nginx-access', '접속 기록'],
+  ['nginx-error', 'nginx 오류'],
 ] as const;
 type LogControls = ReturnType<typeof useLogs>;
 
@@ -37,7 +37,7 @@ function Controls({ model: m }: { model: LogControls }) {
             value={m.selectedSourceId}
             onChange={(e) => m.setSelectedSourceId(e.target.value)}
           >
-            <option value={LIVE_SOURCE_ID}>Live</option>
+            <option value={LIVE_SOURCE_ID}>지금 출력</option>
             {m.archiveSources.map((source) => (
               <option key={source.id} value={source.id}>
                 {source.type === 'current' ? '현재 json.log' : source.label}
@@ -194,11 +194,12 @@ export function DockerLogControls({ model }: { model: LogControls }) {
         }}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-gray-900 px-3 text-left text-sm text-gray-200"
       >
-        <SlidersHorizontal size={16} className="shrink-0 text-blue-300" />
+        <SlidersHorizontal size={16} className="shrink-0 text-amber-300" />
         <span className="min-w-0 flex-1 truncate">
-          {model.selectedArchiveSource?.label ?? 'Live'} · {range} · {filter}
+          {model.selectedArchiveSource?.label ?? '지금 출력'} · {range} ·{' '}
+          {filter}
         </span>
-        <span className="shrink-0 text-xs text-blue-300">조회 조건</span>
+        <span className="shrink-0 text-xs text-amber-300">조회 조건</span>
       </button>
       {!open && (model.rangeError || model.archiveError) && (
         <p role="alert" className="mt-1 text-sm text-amber-300">
