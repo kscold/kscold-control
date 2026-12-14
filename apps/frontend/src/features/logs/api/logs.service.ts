@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { api } from '@/shared/api/client';
 import { API_URL } from '@/shared/config';
 import { LIVE_SOURCE_ID } from '../lib/logs.constants';
@@ -5,7 +6,9 @@ import type {
   DockerContainer,
   DockerLogArchiveSource,
   LogLineCount,
+  LogServiceList,
   LogType,
+  ServiceLogRead,
 } from '../model/logs.types';
 
 interface Pm2LogsResponse {
@@ -23,7 +26,68 @@ function linesFrom(data: { logs?: unknown }): string[] {
   return data.logs;
 }
 
+function isServiceList(data: unknown): data is LogServiceList {
+  if (!data || typeof data !== 'object') return false;
+  const { services, problems } = data as Partial<LogServiceList>;
+  return (
+    Array.isArray(services) &&
+    Array.isArray(problems) &&
+    services.every(
+      (service) =>
+        typeof service?.id === 'string' &&
+        typeof service.name === 'string' &&
+        Array.isArray(service.sources) &&
+        service.sources.every(
+          (source) =>
+            typeof source?.id === 'string' &&
+            typeof source.label === 'string' &&
+            typeof source.kind === 'string',
+        ),
+    )
+  );
+}
+
+/** 서비스 로그 요청이 실패했을 때 화면에 보일 말 */
+export function describeServiceLogError(error: unknown): string {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  if (status === 403) return '이 로그를 볼 권한이 없습니다.';
+  if (status === 404)
+    return '설정에서 빠진 로그입니다. 목록을 새로고침해 주세요.';
+  return '로그를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+}
+
 export const logsService = {
+  async listServices(signal?: AbortSignal): Promise<LogServiceList> {
+    const { data } = await api.get<unknown>('/logs/services', {
+      signal,
+      timeout: 15_000,
+    });
+    if (!isServiceList(data))
+      throw new Error('로그 목록 형식이 올바르지 않습니다.');
+    return data;
+  },
+
+  async readServiceLog(
+    sourceId: string,
+    lines: number,
+    signal?: AbortSignal,
+  ): Promise<ServiceLogRead> {
+    const { data } = await api.get<Partial<ServiceLogRead>>(
+      '/logs/services/read',
+      { params: { sourceId, lines }, signal, timeout: 30_000 },
+    );
+    return {
+      sourceId,
+      lines,
+      logs: linesFrom(data),
+      error: typeof data.error === 'string' ? data.error : null,
+      readAt:
+        typeof data.readAt === 'string'
+          ? data.readAt
+          : new Date().toISOString(),
+    };
+  },
+
   async listDockerContainers(signal?: AbortSignal): Promise<DockerContainer[]> {
     const { data } = await api.get<DockerContainer[]>(
       '/logs/docker/containers',
