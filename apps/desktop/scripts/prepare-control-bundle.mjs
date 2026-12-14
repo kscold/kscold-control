@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkReleaseVersion } from '../../../scripts/lib/release-version.mjs';
 
 const desktopRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -35,10 +36,18 @@ function run(command, args, cwd = repoRoot) {
   });
 }
 
+// 이전 실행본을 지우기 전에 설치에 필요한 빌드와 버전부터 확인한다.
+checkReleaseVersion(repoRoot);
+need('apps/backend/dist/main.js');
+need('apps/frontend/dist/index.html');
+need('apps/frontend/dist/favicon.svg');
+need('apps/backend/migrations');
+need('scripts/migrate-control-db.mjs');
+need('scripts/lib/migration-compatibility.mjs');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-// 1) 백엔드: 운영 의존성만 담은 폴더를 만들고 빌드 결과·마이그레이션을 넣는다.
+// 설치별 설정이 섞이지 않도록 백엔드 package.json의 files 목록만 배포한다.
 run('pnpm', [
   '--filter',
   '@kscold-control/backend',
@@ -47,14 +56,13 @@ run('pnpm', [
   '--legacy',
   backendOut,
 ]);
-rmSync(path.join(backendOut, 'src'), { recursive: true, force: true });
-rmSync(path.join(backendOut, 'test'), { recursive: true, force: true });
-cpSync(need('apps/backend/dist'), path.join(backendOut, 'dist'), {
-  recursive: true,
-});
-cpSync(need('apps/backend/migrations'), path.join(backendOut, 'migrations'), {
-  recursive: true,
-});
+if (
+  !existsSync(path.join(backendOut, 'dist', 'main.js')) ||
+  !existsSync(path.join(backendOut, 'migrations')) ||
+  existsSync(path.join(backendOut, '.env'))
+) {
+  throw new Error('설치용 백엔드의 실행 파일, 마이그레이션 또는 환경 파일 포함 여부를 확인해 주세요.');
+}
 
 // 2) 마이그레이션 스크립트: pg 를 백엔드 node_modules 에서 찾도록 백엔드 폴더 안에 둔다.
 mkdirSync(path.join(backendOut, 'scripts', 'lib'), { recursive: true });

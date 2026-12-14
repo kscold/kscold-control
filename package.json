@@ -1,6 +1,6 @@
 {
   "name": "kscold-control",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "license": "MIT",
   "private": true,
   "packageManager": "pnpm@10.34.9",
@@ -67,6 +67,7 @@
     "test:frontend-bundle": "node --test ./scripts/test/frontend-bundle.test.mjs ./scripts/test/network-bundle.test.mjs ./scripts/test/remote-desktop-layout.test.mjs",
     "test:frontend-flows": "playwright test tests/e2e/preview/ --reporter=list",
     "test:release-version": "node --test ./scripts/test/release-version.test.mjs",
+    "test:setup": "node --test ./scripts/test/setup-check.test.mjs",
     "test:dependency-security": "node --test ./scripts/test/dependency-security.test.mjs",
     "test:login-unlock": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test ./scripts/test/login-unlock.test.mjs",
     "test:ssh-allow-users": "/usr/bin/perl scripts/test/ssh-allow-users-apply.t",

@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import net from 'node:net';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -24,15 +25,6 @@ if (process.argv.includes('--secrets')) {
 
 const results = [];
 const check = (ok, label, fix) => results.push({ ok, label, fix });
-
-function parseEnv(file) {
-  const env = {};
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
-    if (m) env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
-  }
-  return env;
-}
 
 // 1. Node·pnpm
 const nodeMajor = Number(process.versions.node.split('.')[0]);
@@ -50,21 +42,21 @@ check(existsSync(path.join(root, 'node_modules')), '의존성 설치', '저장�
 const envFile = path.join(root, '.env');
 const hasEnv = existsSync(envFile);
 check(hasEnv, '.env 파일', 'cp .env.example .env 후 아래 ✗ 항목을 채우세요.');
-const env = hasEnv ? { ...parseEnv(envFile), ...process.env } : process.env;
+const env = hasEnv ? { ...parseEnv(readFileSync(envFile, 'utf8')), ...process.env } : process.env;
 
 const placeholder = (v) => !v || /change-me|replace-with|change-this|example\.com/i.test(v);
 check(!placeholder(env.DATABASE_URL), 'DATABASE_URL', 'PostgreSQL 주소를 넣으세요. 예: postgresql://user:pass@localhost:5432/control');
 check((env.JWT_SECRET ?? '').length >= 32 && !placeholder(env.JWT_SECRET), 'JWT_SECRET (32자 이상)', 'pnpm setup:check --secrets 로 만든 값을 넣으세요.');
 for (const key of ['CONTROL_MFA_ENCRYPTION_KEY', 'KEY_MANAGEMENT_ENCRYPTION_KEY']) {
-  let ok = false;
-  try {
-    ok = Buffer.from(env[key] ?? '', 'base64').length === 32;
-  } catch {
-    ok = false;
-  }
+  const value = env[key]?.trim() ?? '';
+  const bytes = Buffer.from(value, 'base64');
+  const ok = bytes.length === 32 && bytes.toString('base64') === value;
   check(ok, `${key} (base64 32바이트)`, 'pnpm setup:check --secrets 로 만든 값을 넣으세요. 한 번 정하면 바꾸지 마세요.');
 }
-check(!placeholder(env.ADMIN_PASSWORD) || env.SEED_ADMIN_BOOTSTRAP !== 'true', '첫 관리자 비밀번호', 'SEED_ADMIN_BOOTSTRAP=true 일 때는 ADMIN_EMAIL·ADMIN_PASSWORD 를 실제 값으로 바꾸세요.');
+if (env.SEED_ADMIN_BOOTSTRAP === 'true') {
+  check(!placeholder(env.ADMIN_EMAIL) && /^[^\s@]+@[^\s@]+$/.test(env.ADMIN_EMAIL), 'ADMIN_EMAIL', '첫 관리자 이메일을 실제 값으로 바꾸세요.');
+  check(!placeholder(env.ADMIN_PASSWORD?.trim()), 'ADMIN_PASSWORD', '첫 관리자 비밀번호를 설정하세요.');
+}
 
 // 3. 데이터베이스 포트에 닿는지
 async function reachable(host, port) {
@@ -83,8 +75,10 @@ async function reachable(host, port) {
 if (!placeholder(env.DATABASE_URL)) {
   try {
     const url = new URL(env.DATABASE_URL);
-    const ok = await reachable(url.hostname, Number(url.port || 5432));
-    check(ok, `DB 연결 ${url.hostname}:${url.port || 5432}`, 'PostgreSQL 이 떠 있는지 확인하세요 (예: docker compose up -d postgres).');
+    if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname)
+      throw new Error('PostgreSQL 주소가 아닙니다.');
+    const ok = await reachable(url.hostname.replace(/^\[|\]$/g, ''), Number(url.port || 5432));
+    check(ok, 'PostgreSQL 포트 응답', 'PostgreSQL 이 떠 있는지 확인하세요. 로그인은 마이그레이션 단계에서 확인합니다.');
   } catch {
     check(false, 'DATABASE_URL 형식', 'postgresql://user:pass@host:5432/db 형식인지 확인하세요.');
   }
@@ -106,6 +100,7 @@ check(dockerOk, 'Docker 연결', 'Docker(또는 Colima)를 켜고, 소켓이 기
 
 // 5. 빌드 결과
 check(existsSync(path.join(root, 'apps/backend/dist/main.js')), '백엔드 빌드', 'pnpm build');
+check(existsSync(path.join(root, 'apps/frontend/dist/index.html')), '프론트엔드 빌드', 'pnpm build');
 
 let failed = 0;
 for (const r of results) {
@@ -118,6 +113,6 @@ for (const r of results) {
 console.log(
   failed
     ? `\n${failed}개 남음. 위 → 를 위에서부터 하나씩 하고 pnpm setup:check 를 다시 실행하세요.`
-    : '\n모두 준비됨. pnpm migrate:database → pnpm deploy:production (또는 pnpm dev) 순서로 진행하세요.',
+    : '\n기본 점검 통과. 개발 환경에서는 pnpm migrate:database 후 pnpm dev 를 실행하세요. 운영 배포는 pnpm deploy:production 에 마이그레이션이 포함됩니다.',
 );
 process.exit(failed ? 1 : 0);

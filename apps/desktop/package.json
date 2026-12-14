@@ -1,6 +1,6 @@
 {
   "name": "@kscold-control/desktop",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "kscold-control 을 한 번에 설치하고 백그라운드에서 실행하는 데스크톱 앱",
   "homepage": "https://github.com/kscold/kscold-control",

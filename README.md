@@ -91,7 +91,7 @@ kscold-control/
 
 ### AI 에이전트로 설치 (소스에서)
 
-Claude Code·Codex 에게 [`docs/ai-setup.md`](docs/ai-setup.md) 를 읽히고 "이대로 설치해 줘"라고 하면 됩니다.
+사람과 에이전트 모두 [소스 설치 안내](docs/installation.md)를 따라 진행할 수 있습니다.
 단계마다 `pnpm setup:check` 가 남은 일을 ✗ 와 다음 할 일로 알려 줍니다 (`--secrets` 로 비밀값 생성).
 
 ### One-click install (macOS · Windows · Linux)
@@ -114,8 +114,11 @@ Claude Code·Codex 에게 [`docs/ai-setup.md`](docs/ai-setup.md) 를 읽히고 "
 ```bash
 git clone https://github.com/kscold/kscold-control.git
 cd kscold-control
-pnpm install          # install all workspace dependencies
-cp .env.example .env  # fill in DATABASE_URL and JWT_SECRET at minimum
+pnpm install --frozen-lockfile
+cp .env.example .env  # 새 설치에서만 실행하고 설치 안내에 따라 필수 값을 채움
+pnpm build
+pnpm setup:check
+pnpm migrate:database
 pnpm dev              # starts backend :4000 + frontend :3000 in parallel
 ```
 
