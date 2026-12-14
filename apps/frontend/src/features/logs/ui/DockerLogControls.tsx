@@ -130,7 +130,7 @@ function Controls({ model: m }: { model: LogControls }) {
                 key={key}
                 type="button"
                 aria-pressed={m.dockerFilter === key}
-                className={`${logAction} aria-pressed:bg-blue-950 aria-pressed:text-blue-200`}
+                className={`${logAction} aria-pressed:control-highlight`}
                 onClick={() => m.setDockerFilter(key)}
               >
                 {label}

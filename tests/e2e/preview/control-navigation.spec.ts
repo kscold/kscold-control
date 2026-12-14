@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
   preview,
   readOnly,
@@ -11,6 +11,50 @@ async function openMenuPage(page: Page) {
   await page.goto('/uptime');
   await expect(page.getByText('감시하는 주소가 없습니다.')).toBeVisible();
 }
+
+test('선택 메뉴와 연결 버튼은 운영 키와 같은 노란색이고 보조 버튼은 구분된다', async ({
+  page,
+}) => {
+  await preview(page);
+  await page.route(
+    '/api/remote-desktop/targets',
+    readOnly([{ id: 'local', name: '테스트', hasCredentials: true }]),
+  );
+  await page.goto('/remote-desktop');
+  const connect = page.getByRole('button', { name: '연결', exact: true });
+  await expect(connect).toBeVisible();
+  const colors = await page.evaluate(() => {
+    const sample = document.createElement('span');
+    sample.style.backgroundColor = 'var(--color-amber-400)';
+    sample.style.color = 'var(--color-gray-950)';
+    document.body.append(sample);
+    const { backgroundColor, color } = getComputedStyle(sample);
+    sample.remove();
+    return { backgroundColor, color };
+  });
+  async function highlighted(item: Locator) {
+    await expect(item).toHaveCSS('background-color', colors.backgroundColor);
+    await expect(item).toHaveCSS('color', colors.color);
+  }
+  const nav = page.getByRole('navigation', { name: '전체 메뉴' });
+  await highlighted(nav.getByRole('link', { name: '원격 데스크톱' }));
+  await expect(nav.getByRole('link', { name: '운영 키' })).not.toHaveCSS(
+    'background-color',
+    colors.backgroundColor,
+  );
+  await highlighted(connect);
+  await highlighted(page.getByRole('button', { name: '화면 연결하기' }));
+  await expect(
+    page.getByRole('button', { name: '다른 컴퓨터 선택' }),
+  ).not.toHaveCSS('background-color', colors.backgroundColor);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const more = page.getByRole('button', { name: '더보기', exact: true });
+  await highlighted(more);
+  await more.click();
+  await highlighted(
+    page.getByRole('dialog').getByRole('link', { name: '원격 데스크톱' }),
+  );
+});
 
 test('브라우저 저장이 막혀 있으면 메뉴를 바꾼 것처럼 표시하지 않는다', async ({
   page,

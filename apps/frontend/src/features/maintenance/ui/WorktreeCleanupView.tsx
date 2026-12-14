@@ -115,7 +115,7 @@ export function WorktreeCleanupView() {
               type="button"
               onClick={() => setFormTarget(null)}
               disabled={overview.failed}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-3 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg control-action px-3 text-sm font-medium disabled:opacity-50"
             >
               <Plus size={16} aria-hidden="true" />
               대상 추가

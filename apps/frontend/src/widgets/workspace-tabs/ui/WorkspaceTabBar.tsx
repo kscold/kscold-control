@@ -7,11 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Tab, TabType } from '@/features/claude-chat';
-import {
-  tabAccentClass,
-  tabIcon,
-  type WorkspaceTabMode,
-} from '../lib/workspace-tabs.utils';
+import { tabIcon, type WorkspaceTabMode } from '../lib/workspace-tabs.utils';
 
 interface WorkspaceTabBarProps {
   tabs: Tab[];
@@ -43,7 +39,7 @@ export function WorkspaceTabBar({
             key={tab.id}
             className={`group flex items-center gap-1.5 px-3 py-2 text-sm cursor-pointer border-b-2 transition-colors whitespace-nowrap ${
               isActive
-                ? tabAccentClass(tab.type, mode)
+                ? 'border-amber-400 text-amber-400 bg-gray-800'
                 : 'border-transparent text-gray-400 hover:text-gray-300 hover:bg-gray-800'
             }`}
             onClick={() => onSelectTab(tab.id)}

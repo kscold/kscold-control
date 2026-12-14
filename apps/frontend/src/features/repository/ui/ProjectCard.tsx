@@ -42,7 +42,7 @@ export function ProjectCard({
 
   return (
     <div
-      className={`relative flex min-w-0 flex-col rounded-lg border px-3 pt-3 transition-colors ${isActive ? 'border-blue-500 bg-blue-950/30' : 'border-gray-800 bg-gray-900/60 hover:border-gray-600'}`}
+      className={`relative flex min-w-0 flex-col rounded-lg border px-3 pt-3 transition-colors ${isActive ? 'border-amber-400 bg-blue-950/30' : 'border-gray-800 bg-gray-900/60 hover:border-gray-600'}`}
     >
       <button
         type="button"

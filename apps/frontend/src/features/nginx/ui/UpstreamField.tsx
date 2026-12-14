@@ -92,7 +92,7 @@ export function UpstreamField({ value, onChange }: UpstreamFieldProps) {
                     type="button"
                     aria-pressed={value === option.value}
                     onClick={() => onChange(option.value)}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-300 hover:bg-gray-800 aria-pressed:bg-blue-950 aria-pressed:text-blue-200"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-gray-300 aria-[pressed=false]:hover:bg-gray-800 aria-pressed:control-highlight"
                   >
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       {option.label}

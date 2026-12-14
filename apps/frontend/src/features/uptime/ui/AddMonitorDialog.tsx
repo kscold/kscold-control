@@ -131,7 +131,7 @@ export function AddMonitorDialog({
                 onClick={() => setIntervalSeconds(seconds)}
                 className={`min-h-11 rounded-lg py-2 text-sm ${
                   intervalSeconds === seconds
-                    ? 'bg-emerald-400 font-semibold text-gray-950'
+                    ? 'control-highlight font-semibold'
                     : 'bg-gray-800 text-gray-300'
                 }`}
               >

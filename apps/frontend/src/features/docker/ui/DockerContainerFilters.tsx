@@ -46,7 +46,7 @@ export function DockerContainerFilters({
             type="button"
             aria-pressed={key === ownership}
             onClick={() => onOwnership(key)}
-            className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-md text-sm text-gray-300 hover:text-white aria-pressed:bg-blue-600 aria-pressed:text-white"
+            className="flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-md text-sm text-gray-300 aria-[pressed=false]:hover:text-white aria-pressed:control-highlight"
           >
             <span className="shrink-0">{name}</span>
             <span className="truncate text-xs tabular-nums">

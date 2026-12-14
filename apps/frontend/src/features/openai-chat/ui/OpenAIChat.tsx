@@ -285,7 +285,7 @@ export function OpenAIChat({
             <button
               onClick={handleSend}
               disabled={!input.trim() || !session.isConnected}
-              className="shrink-0 p-1.5 rounded-lg bg-green-600 text-white hover:bg-green-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="shrink-0 p-1.5 rounded-lg control-action disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               title="전송"
             >
               <Send size={14} />

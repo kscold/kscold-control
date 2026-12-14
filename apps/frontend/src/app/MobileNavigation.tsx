@@ -28,6 +28,8 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
   const open = view !== 'closed';
   const inMore =
     pathname === '/account' || more.some((item) => item.to === pathname);
+  const tabClass = (active: boolean) =>
+    `mx-0.5 my-1 flex h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs motion-safe:transition-colors ${active ? 'control-highlight' : 'text-gray-400 active:text-white'}`;
 
   useEffect(() => {
     if (!open) return;
@@ -54,9 +56,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
             key={to}
             to={to}
             end={to === '/'}
-            className={({ isActive }) =>
-              `flex h-14 motion-safe:transition-colors flex-col items-center justify-center gap-0.5 text-xs ${isActive ? 'text-cyan-300' : 'text-gray-400 active:text-white'}`
-            }
+            className={({ isActive }) => tabClass(isActive && !open)}
           >
             <Icon size={21} />
             {tab}
@@ -70,7 +70,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
             event.currentTarget.focus({ preventScroll: true });
             setView('more');
           }}
-          className={`flex h-14 motion-safe:transition-colors flex-col items-center justify-center gap-0.5 text-xs ${open || inMore ? 'text-cyan-300' : 'text-gray-400'}`}
+          className={tabClass(open || inMore)}
         >
           <MoreHorizontal size={22} /> 더보기
         </button>
@@ -87,7 +87,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
               <NavLink
                 to="/account"
                 onClick={() => setView('closed')}
-                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-gray-800 text-sm text-gray-200"
+                className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-gray-800 text-sm text-gray-200 aria-[current=page]:control-highlight"
               >
                 <UserRound size={17} />내 계정
               </NavLink>
@@ -122,7 +122,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
               to={to}
               onClick={() => setView('closed')}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-3 text-center text-xs ${isActive ? 'bg-cyan-300/10 text-cyan-200 inset-ring inset-ring-cyan-300/25' : 'bg-gray-800 text-gray-200 active:bg-gray-700'}`
+                `flex flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-3 text-center text-xs ${isActive ? 'control-highlight' : 'bg-gray-800 text-gray-200 active:bg-gray-700'}`
               }
             >
               <Icon size={21} />

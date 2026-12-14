@@ -16,16 +16,12 @@ const TONES = {
     title: 'text-cyan-100',
     editButton: 'border-cyan-400/30 text-cyan-100 hover:bg-cyan-400/10',
     chip: 'border-cyan-400/20 bg-cyan-400/10 text-cyan-100',
-    checkbox: 'accent-cyan-400',
-    saveButton: 'bg-cyan-500 hover:bg-cyan-400',
   },
   teal: {
     box: 'border-teal-400/20',
     title: 'text-teal-100',
     editButton: 'border-teal-400/30 text-teal-100 hover:bg-teal-400/10',
     chip: 'border-teal-400/20 bg-teal-400/10 text-teal-100',
-    checkbox: 'accent-teal-400',
-    saveButton: 'bg-teal-500 hover:bg-teal-400',
   },
 } as const;
 
@@ -134,7 +130,6 @@ export function TargetScopeSection({
                       : current.filter((id) => id !== item.id),
                   )
                 }
-                className={colors.checkbox}
               />
             </label>
           ))}
@@ -147,7 +142,7 @@ export function TargetScopeSection({
             <button
               type="button"
               onClick={() => void handleSave()}
-              className={`rounded px-3 py-1.5 text-xs font-bold text-slate-950 ${colors.saveButton}`}
+              className="control-action rounded px-3 py-1.5 text-xs font-bold"
             >
               {saveLabel}
             </button>

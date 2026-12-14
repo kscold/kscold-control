@@ -51,7 +51,7 @@ export function ErrorFallback({
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="w-full py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="w-full py-2.5 control-action rounded-lg text-sm font-medium transition-colors"
             >
               지금 새로고침
             </button>
@@ -95,7 +95,7 @@ export function ErrorFallback({
 
           <button
             onClick={resetErrorBoundary}
-            className="w-full py-2.5 sm:py-3 text-sm sm:text-base bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+            className="w-full py-2.5 sm:py-3 text-sm sm:text-base control-action rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
           >
             <RefreshCw size={16} />
             다시 시도

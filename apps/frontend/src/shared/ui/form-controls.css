@@ -9,14 +9,26 @@
   --control-text: var(--color-slate-50);
   --control-muted: var(--color-slate-400);
   --control-border: #647992;
-  --control-focus: var(--color-cyan-300);
+  --control-accent: var(--color-amber-400);
+  --control-accent-hover: var(--color-amber-300);
+  --control-accent-pressed: var(--color-amber-500);
+  --control-focus: var(--control-accent);
   --control-error: var(--color-rose-400);
   --control-success: var(--color-emerald-400);
   --control-label: var(--color-slate-200);
-  --control-ink: #07101c;
+  --control-ink: var(--color-gray-950);
   --control-page: #020410;
   --control-panel: #0b1424;
   --control-divider: var(--color-slate-700);
+}
+@utility control-highlight {
+  background-color: var(--control-accent);
+  color: var(--control-ink);
+
+  &:focus-visible {
+    outline: 2px solid var(--control-ink);
+    outline-offset: -4px;
+  }
 }
 @layer components {
   .auth-shell {
@@ -81,19 +93,23 @@
   .form-primary {
     min-height: var(--control-height);
     border-radius: var(--control-radius);
-    color: var(--control-ink);
-    background: var(--control-focus);
     padding: 0.5rem 1rem;
     font-size: 0.9375rem;
     font-weight: 700;
   }
+  .control-action,
+  .form-primary {
+    @apply control-highlight;
+  }
   @media (hover: hover) {
+    .control-action:enabled:hover,
     .form-primary:enabled:hover {
-      background: var(--color-cyan-200);
+      background-color: var(--control-accent-hover);
     }
   }
+  .control-action:enabled:active,
   .form-primary:enabled:active {
-    background: var(--color-cyan-400);
+    background-color: var(--control-accent-pressed);
   }
   .form-primary:disabled {
     opacity: 0.55;
@@ -101,10 +117,6 @@
   }
   .form-primary[aria-busy='true'] {
     cursor: progress;
-  }
-  .form-primary:focus-visible {
-    outline: 2px solid var(--control-focus);
-    outline-offset: 3px;
   }
   .form-control,
   .form-select {
@@ -249,6 +261,7 @@
   @media (prefers-reduced-motion: no-preference) {
     .form-control,
     .auth-modes button,
+    .control-action,
     .form-primary {
       transition:
         background-color 140ms ease-out,

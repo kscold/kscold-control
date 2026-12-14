@@ -77,7 +77,7 @@ export function RepositoryView() {
                     event.currentTarget.focus({ preventScroll: true });
                     setCreateOpen(true);
                   }}
-                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-500"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg control-action px-2 text-xs font-medium"
                 >
                   <Plus size={16} />새 프로젝트
                 </button>

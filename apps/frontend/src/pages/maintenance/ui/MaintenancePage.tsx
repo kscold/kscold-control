@@ -89,7 +89,7 @@ export function MaintenancePage() {
               tabIndex={selected ? 0 : -1}
               onKeyDown={(event) => moveFocus(event, index)}
               onClick={() => selectTab(tab.key)}
-              className={`-mb-px flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 border-b-2 py-2 text-xs transition-colors focus-visible:outline-sky-300 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${selected ? 'border-sky-400 text-white' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
+              className={`-mb-px flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 border-b-2 py-2 text-xs transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:text-sm ${selected ? 'border-amber-400 text-amber-400' : 'border-transparent text-gray-400 hover:text-gray-200'}`}
             >
               <Icon size={16} aria-hidden="true" />
               {tab.label}

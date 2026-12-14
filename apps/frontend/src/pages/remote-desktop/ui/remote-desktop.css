@@ -41,7 +41,7 @@
 .desktop-button[hidden] {
   display: none;
 }
-.desktop-button:hover {
+.desktop-button:enabled:hover {
   background: #263347;
 }
 .desktop-button:disabled {
@@ -50,17 +50,20 @@
 }
 .desktop-button:focus-visible,
 .desktop-panel-close:focus-visible {
-  outline: 2px solid #8db5ff;
+  outline: 2px solid var(--control-focus);
   outline-offset: 3px;
 }
 .desktop-primary {
-  background: #3971df;
-  border-color: #588cf1;
-  color: white;
+  background: var(--control-accent);
+  border-color: transparent;
+  color: var(--control-ink);
   font-weight: 600;
 }
-.desktop-primary:hover {
-  background: #4c83ed;
+.desktop-primary:enabled:hover {
+  background: var(--control-accent-hover);
+}
+.desktop-primary:enabled:active {
+  background: var(--control-accent-pressed);
 }
 .desktop-status {
   padding: 6px 16px;
@@ -193,9 +196,9 @@
   transition: border-color 150ms;
 }
 .desktop-target-selected {
-  border-color: #588cf1;
+  border-color: var(--control-accent);
   background: #12203a;
-  box-shadow: 0 0 0 1px #588cf1;
+  box-shadow: 0 0 0 1px var(--control-accent);
 }
 .desktop-target-main {
   display: block;
@@ -205,7 +208,7 @@
   border-radius: 8px;
 }
 .desktop-target-main:focus-visible {
-  outline: 2px solid #8db5ff;
+  outline: 2px solid var(--control-focus);
   outline-offset: 3px;
 }
 .desktop-badge {

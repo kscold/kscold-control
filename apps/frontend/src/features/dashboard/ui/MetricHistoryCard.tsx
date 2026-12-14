@@ -85,7 +85,7 @@ export function MetricHistoryCard({
               onClick={() => setHours(range)}
               className={`min-h-10 min-w-12 rounded-md px-1 text-xs sm:min-w-14 ${
                 hours === range
-                  ? 'bg-gray-700 font-semibold text-white'
+                  ? 'control-highlight font-semibold'
                   : 'text-gray-400 hover:text-white'
               }`}
             >

@@ -77,7 +77,7 @@ export function NetworkDashboard() {
             <button
               onClick={mapping.openModal}
               disabled={!mapping.canMutate}
-              className="flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg control-action px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Plus size={15} />
               포트 매핑 추가

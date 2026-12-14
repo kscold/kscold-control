@@ -152,7 +152,7 @@ export function ProjectBrowser({
                     setTab(id);
                     if (id === 'browse' && tab === 'browse') showFiles();
                   }}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors disabled:opacity-50 ${tab === id ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-white'}`}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors disabled:opacity-50 ${tab === id ? 'control-highlight' : 'text-gray-400 hover:text-white'}`}
                 >
                   <Icon size={15} />
                   {label}

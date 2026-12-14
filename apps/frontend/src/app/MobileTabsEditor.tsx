@@ -94,7 +94,7 @@ export function MobileTabsEditor({
           return (
             <div
               key={item.to}
-              className={`flex min-h-11 min-w-0 items-center rounded-lg border text-xs sm:text-sm ${checked ? 'col-span-2 border-blue-400/70 bg-blue-950/60 text-blue-100' : 'border-gray-700 text-gray-300'} ${disabled ? 'opacity-60' : ''}`}
+              className={`flex min-h-11 min-w-0 items-center rounded-lg border text-xs sm:text-sm ${checked ? 'col-span-2 border-amber-400 bg-blue-950/60 text-amber-200' : 'border-gray-700 text-gray-300'} ${disabled ? 'opacity-60' : ''}`}
             >
               <label
                 className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 ${disabled ? '' : 'cursor-pointer'}`}
@@ -115,7 +115,7 @@ export function MobileTabsEditor({
                 {checked && (
                   <span
                     aria-hidden="true"
-                    className="font-semibold text-blue-300"
+                    className="font-semibold text-amber-300"
                   >
                     {order + 1}
                   </span>
