@@ -86,7 +86,7 @@ export function AuditFeedFilters({
                 if (!active) state.setView(value);
               }}
               onKeyDown={(event) => changeTab(event, i)}
-              className="flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md py-1 text-[13px] text-gray-300 hover:text-white aria-selected:bg-gray-700 aria-selected:font-semibold aria-selected:text-white sm:flex-row sm:gap-2 sm:text-sm"
+              className="flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md py-1 text-[13px] text-gray-300 aria-[selected=false]:hover:text-white aria-selected:control-highlight aria-selected:font-semibold sm:flex-row sm:gap-2 sm:text-sm"
             >
               {short ? (
                 <>
@@ -96,7 +96,7 @@ export function AuditFeedFilters({
               ) : (
                 label
               )}
-              <span className="max-w-full truncate text-xs tabular-nums text-gray-300">
+              <span className="max-w-full truncate text-xs tabular-nums">
                 {count ?? '…'}
               </span>
             </button>

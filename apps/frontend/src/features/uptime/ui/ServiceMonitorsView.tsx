@@ -127,7 +127,7 @@ export function ServiceMonitorsView() {
               event.currentTarget.focus({ preventScroll: true });
               setAdding(true);
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-400 px-3 text-sm font-semibold text-gray-950 hover:bg-emerald-300"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg control-action px-3 text-sm font-semibold"
           >
             <Plus size={17} /> 추가
           </button>

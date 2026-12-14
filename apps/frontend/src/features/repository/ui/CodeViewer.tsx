@@ -82,7 +82,7 @@ export function CodeViewer({ projectId, selectedPath }: CodeViewerProps) {
               }}
               aria-pressed={diffMode}
               title={diffMode ? '현재 내용 보기' : '버전 비교'}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium ${diffMode ? 'bg-emerald-500/15 text-emerald-200' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium ${diffMode ? 'control-highlight' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
             >
               {diffMode ? <FileText size={16} /> : <GitCompare size={16} />}
               {diffMode ? '현재 내용' : '버전 비교'}

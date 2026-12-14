@@ -271,7 +271,7 @@ export function BackupView() {
                 event.currentTarget.focus({ preventScroll: true });
                 openCreate();
               }}
-              className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white hover:bg-emerald-500 sm:px-3 sm:text-sm"
+              className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg control-action px-2.5 text-xs font-semibold sm:px-3 sm:text-sm"
             >
               <Plus size={16} />
               대상 추가
@@ -359,7 +359,7 @@ export function BackupView() {
                 <button
                   type="button"
                   onClick={openCreate}
-                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-medium text-white hover:bg-emerald-500"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-lg control-action px-3 text-sm font-medium"
                 >
                   <Plus size={16} />첫 대상 추가
                 </button>

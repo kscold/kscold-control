@@ -337,7 +337,7 @@ export function StorageOverviewView() {
                     type="button"
                     onClick={handleTrim}
                     disabled={unavailable || reclaimable < MIN_RECLAIM_BYTES}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-sky-700 px-3 text-sm font-medium text-white hover:bg-sky-600 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-400"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg control-action px-3 text-sm font-medium disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-400"
                   >
                     {trimming ? (
                       <Loader2 size={15} className="animate-spin" />

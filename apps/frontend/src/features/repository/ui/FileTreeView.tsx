@@ -48,7 +48,7 @@ export function FileTreeView({
           <button
             type="button"
             onClick={onStartUpload}
-            className="mt-3 min-h-11 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-500"
+            className="mt-3 min-h-11 rounded-lg control-action px-3 text-sm font-medium"
           >
             폴더 올리기
           </button>
@@ -120,6 +120,7 @@ function TreeNode({
     depth === 0 || !!selectedPath?.startsWith(node.path + '/'),
   );
   const selected = node.path === selectedPath;
+  const detail = selected ? 'text-inherit' : 'text-gray-400';
   const Icon = isFolder ? (open ? FolderOpen : Folder) : getFileIcon(node.name);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -131,24 +132,28 @@ function TreeNode({
         aria-current={selected || undefined}
         onClick={() => (isFolder ? setOpen(!open) : onSelect(node.path))}
         style={{ paddingLeft: Math.min(depth, 5) * 12 + 6 }}
-        className={`flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors [@media(hover:hover)_and_(pointer:fine)]:min-h-9 ${selected ? 'bg-blue-500/20 text-blue-200' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
+        className={`flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors [@media(hover:hover)_and_(pointer:fine)]:min-h-9 ${selected ? 'control-highlight' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`}
         title={node.path}
       >
-        {isFolder && <Chevron size={14} className="shrink-0 text-gray-400" />}
+        {isFolder && <Chevron size={14} className={`shrink-0 ${detail}`} />}
         <Icon
           size={16}
-          className={`shrink-0 ${isFolder ? 'text-blue-400' : 'text-gray-400'}`}
+          className={`shrink-0 ${isFolder && !selected ? 'text-blue-400' : detail}`}
         />
         <span className="min-w-0">
           <span className="block truncate">{node.name}</span>
           {showPath && node.name !== node.path && (
-            <span className="block text-xs text-gray-400 [overflow-wrap:anywhere]">
+            <span
+              className={`block text-xs [overflow-wrap:anywhere] ${detail}`}
+            >
               {node.path.slice(0, -node.name.length)}
             </span>
           )}
         </span>
         {!isFolder && node.size != null && !showPath && (
-          <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums text-gray-400">
+          <span
+            className={`ml-auto shrink-0 whitespace-nowrap text-[11px] tabular-nums ${detail}`}
+          >
             {formatBytes(node.size)}
           </span>
         )}

@@ -17,12 +17,3 @@ export function tabIcon(type: TabType, mode?: WorkspaceTabMode) {
   if (type === 'openai-chat') return <BotMessageSquare size={14} />;
   return <TerminalSquare size={14} />;
 }
-
-// 활성 탭에 적용할 강조 색상 클래스를 반환한다.
-export function tabAccentClass(type: TabType, mode?: WorkspaceTabMode) {
-  if (type === 'openai-chat') return 'border-green-500 text-white bg-gray-800';
-  if (type === 'claude-code' || mode === 'claude')
-    return 'border-amber-400 text-white bg-gray-800';
-  if (type === 'claude-chat') return 'border-orange-500 text-white bg-gray-800';
-  return 'border-blue-500 text-white bg-gray-800';
-}

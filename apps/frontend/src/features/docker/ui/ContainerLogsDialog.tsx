@@ -77,7 +77,7 @@ export function ContainerLogsDialog({
                 type="button"
                 aria-pressed={lines === option}
                 onClick={() => setLines(option)}
-                className="min-h-11 rounded-lg bg-gray-800 text-sm text-gray-300 aria-pressed:bg-blue-600 aria-pressed:text-white"
+                className="min-h-11 rounded-lg bg-gray-800 text-sm text-gray-300 aria-pressed:control-highlight"
               >
                 {option}줄
               </button>

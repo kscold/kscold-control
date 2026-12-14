@@ -226,7 +226,7 @@ export function ContainerCard({
             aria-expanded={expanded}
             aria-label={`${container.name} 작업`}
             title="컨테이너 작업"
-            className={`${action} min-w-20 aria-expanded:bg-blue-950 aria-expanded:text-blue-200`}
+            className={`${action} min-w-20 aria-expanded:control-highlight`}
             onClick={() => setExpanded((value) => !value)}
           >
             <MoreHorizontal size={17} />

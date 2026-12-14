@@ -101,7 +101,7 @@ export function ChatInput({
             <button
               onClick={handleSend}
               disabled={!input.trim() || !isReady}
-              className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+              className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl control-action transition disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
               title="전송"
             >
               <Send size={18} />

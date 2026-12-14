@@ -24,8 +24,8 @@ export function DesktopNavigation({ items }: { items: NavigationItem[] }) {
   const ToggleIcon = compact ? PanelLeftOpen : PanelLeftClose;
   const row = `flex w-full items-center rounded-lg text-sm motion-safe:transition-colors ${compact ? 'justify-center min-h-11' : 'min-h-10 gap-3 px-3'}`;
   const inactive = 'text-gray-300 hover:bg-gray-800 hover:text-white';
-  const link = (active: boolean, keys = false) =>
-    `${row} ${!active ? inactive : keys ? 'bg-amber-400 text-gray-950' : 'bg-cyan-300/10 font-medium text-cyan-200 inset-ring inset-ring-cyan-300/25'}`;
+  const link = (active: boolean) =>
+    `${row} ${active ? 'control-highlight' : inactive}`;
 
   return (
     <aside
@@ -63,7 +63,7 @@ export function DesktopNavigation({ items }: { items: NavigationItem[] }) {
             to={to}
             end={to === '/'}
             title={compact ? label : undefined}
-            className={({ isActive }) => link(isActive, to === '/keys')}
+            className={({ isActive }) => link(isActive)}
           >
             <Icon size={18} />
             <span className={compact ? 'sr-only' : undefined}>{label}</span>

@@ -267,7 +267,7 @@ export function KeyManagementConsole() {
               <button
                 type="button"
                 onClick={() => setShowTargetForm(true)}
-                className="mt-5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+                className="mt-5 rounded-lg control-action px-4 py-2 text-sm font-medium"
               >
                 대상 추가
               </button>
@@ -532,7 +532,7 @@ curl -X PUT '${apiOrigin}/api/key-management/targets/${target.id}/environment' \
                   type="button"
                   disabled={!hasChanges || isWorking}
                   onClick={confirmSave}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-emerald-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-600"
+                  className="inline-flex items-center gap-1.5 rounded-lg control-action px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-600"
                 >
                   {isWorking ? (
                     <Loader2 size={14} className="animate-spin" />

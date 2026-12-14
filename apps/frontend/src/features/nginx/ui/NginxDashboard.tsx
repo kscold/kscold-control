@@ -94,7 +94,7 @@ export function NginxDashboard() {
             <button
               onClick={configHook.handleReload}
               disabled={configHook.reloading}
-              className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition disabled:opacity-50"
+              className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm control-action rounded-lg transition disabled:opacity-50"
             >
               <RefreshCw
                 size={15}
@@ -115,7 +115,7 @@ export function NginxDashboard() {
               key={id}
               aria-pressed={tab === id}
               onClick={() => setTab(id)}
-              className={`flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-1 rounded-md px-1 text-xs font-medium sm:px-3 sm:text-sm ${tab === id ? 'bg-gray-700 text-white' : 'text-gray-400 hover:text-white'}`}
+              className={`flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-1 rounded-md px-1 text-xs font-medium sm:px-3 sm:text-sm ${tab === id ? 'control-highlight' : 'text-gray-400 hover:text-white'}`}
             >
               <Icon size={15} className="hidden sm:block" />
               {label}

@@ -151,7 +151,7 @@ export function SecurityView() {
             onClick={() => selectTab(key)}
             className={`-mb-px border-b-2 px-4 py-2 text-sm ${
               tab === key
-                ? 'border-red-500 text-white'
+                ? 'border-amber-400 text-amber-400'
                 : 'border-transparent text-gray-500 hover:text-gray-300'
             }`}
           >

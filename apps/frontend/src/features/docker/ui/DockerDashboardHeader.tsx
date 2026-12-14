@@ -59,7 +59,7 @@ export function DockerDashboardHeader({
           title="인스턴스 생성"
           onClick={onCreate}
           disabled={isCreating}
-          className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 sm:px-4"
+          className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg control-action text-sm font-medium disabled:opacity-50 sm:px-4"
         >
           <Plus size={19} />
           <span className="hidden sm:inline">인스턴스 생성</span>

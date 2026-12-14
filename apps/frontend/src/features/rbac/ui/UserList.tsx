@@ -115,7 +115,7 @@ export function UserList({
         </h2>
         <button
           onClick={onCreateUser}
-          className="px-2.5 sm:px-3 py-1.5 bg-blue-600 text-white text-xs sm:text-sm rounded hover:bg-blue-700"
+          className="px-2.5 sm:px-3 py-1.5 control-action text-xs sm:text-sm rounded"
         >
           + 생성
         </button>
@@ -198,7 +198,7 @@ export function UserList({
                         </SelectField>
                         <button
                           onClick={() => handleSaveTerminalLimit(user.id)}
-                          className="min-h-11 rounded-lg bg-emerald-700 px-3 text-sm text-white hover:bg-emerald-800"
+                          className="min-h-11 rounded-lg control-action px-3 text-sm"
                         >
                           저장
                         </button>
@@ -224,7 +224,7 @@ export function UserList({
                         {terminalLimit > 0 && (
                           <button
                             onClick={() => onResetTerminalLimit(user.id)}
-                            className="px-2 py-0.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                            className="px-2 py-0.5 text-xs control-action rounded"
                           >
                             리셋
                           </button>
@@ -297,7 +297,7 @@ export function UserList({
                       />
                       <button
                         onClick={() => handleSavePassword(user.id)}
-                        className="min-h-11 rounded-lg bg-emerald-700 px-3 text-sm text-white hover:bg-emerald-800"
+                        className="min-h-11 rounded-lg control-action px-3 text-sm"
                       >
                         저장
                       </button>

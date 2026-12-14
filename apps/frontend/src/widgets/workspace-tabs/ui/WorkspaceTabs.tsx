@@ -45,7 +45,7 @@ export function WorkspaceTabs() {
           <div className="absolute inset-0 grid place-content-center gap-3 text-center">
             <p className="text-sm text-gray-400">열린 탭이 없습니다.</p>
             <button
-              className="rounded-lg bg-blue-700 px-4 py-2 text-white"
+              className="rounded-lg control-action px-4 py-2"
               onClick={() => createTab('terminal')}
             >
               새 터미널

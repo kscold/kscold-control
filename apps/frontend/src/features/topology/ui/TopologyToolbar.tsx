@@ -91,7 +91,7 @@ export function TopologyToolbar({
           type="button"
           className={
             control +
-            ' max-md:hidden aria-pressed:bg-sky-950 aria-pressed:text-sky-300'
+            ' max-md:hidden aria-pressed:control-highlight'
           }
           title="미니맵"
           aria-label="미니맵"

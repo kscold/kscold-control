@@ -91,7 +91,7 @@ export function DnsChecker({ domain, setDomain }: DnsCheckerProps) {
           <button
             type="submit"
             disabled={!domain.trim() || lookup.state === 'loading'}
-            className="flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm text-white hover:bg-blue-500 disabled:opacity-50"
+            className="flex min-h-11 items-center gap-2 rounded-lg control-action px-3 text-sm disabled:opacity-50"
           >
             <Search size={16} />
             확인
