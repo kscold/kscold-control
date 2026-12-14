@@ -18,7 +18,13 @@ import { api } from '@/shared/api';
 import { API_URL } from '@/shared/config';
 import { ROLES } from '@/shared/config/roles';
 import { useAuthStore } from '@/shared/model/auth.store';
-import { Dialog, dialogButtonClass } from '@/shared/ui';
+import {
+  ChoiceInput,
+  Dialog,
+  dialogButtonClass,
+  TextArea,
+  TextInput,
+} from '@/shared/ui';
 import {
   LOCAL_TARGET,
   OnlinePill,
@@ -457,8 +463,7 @@ export default function RemoteDesktopPage() {
           도구 접기
         </button>
         <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
+          <ChoiceInput
             checked={viewOnly}
             onChange={(event) => {
               setViewOnly(event.target.checked);
@@ -663,10 +668,10 @@ export default function RemoteDesktopPage() {
                 >
                   <label>
                     사용자 이름
-                    <input
+                    <TextInput
                       aria-label="맥 사용자 이름"
                       autoComplete="off"
-                      className="desktop-input"
+                      className="mt-1.5"
                       placeholder="맥 사용자 이름"
                       value={username}
                       onChange={(event) => setUsername(event.target.value)}
@@ -674,11 +679,11 @@ export default function RemoteDesktopPage() {
                   </label>
                   <label>
                     암호
-                    <input
+                    <TextInput
                       aria-label="화면 공유 암호"
                       type="password"
                       autoComplete="off"
-                      className="desktop-input"
+                      className="mt-1.5"
                       autoFocus
                       required
                       placeholder="화면 공유 암호"
@@ -744,7 +749,7 @@ export default function RemoteDesktopPage() {
               취소
             </button>
             <button
-              className={dialogButtonClass('red')}
+              className={dialogButtonClass('danger')}
               onClick={async () => {
                 const target = removing;
                 setRemoving(null);
@@ -777,10 +782,10 @@ export default function RemoteDesktopPage() {
             붙여넣으세요. 한글 지원은 화면 공유 서버에 따라 다르며 파일 전송은
             지원하지 않습니다.
           </p>
-          <textarea
+          <TextArea
             aria-label="클립보드 텍스트"
             maxLength={65536}
-            className="desktop-input min-h-48 w-full"
+            className="min-h-48"
             value={clipboard}
             onChange={(event) => setClipboard(event.target.value)}
           />

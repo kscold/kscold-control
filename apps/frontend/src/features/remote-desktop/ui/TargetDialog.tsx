@@ -1,11 +1,7 @@
+import { TextInput, SelectField, ChoiceInput } from '@/shared/ui/FormControls';
 import { useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import {
-  Dialog,
-  DIALOG_INPUT_CLASS,
-  DIALOG_LABEL_CLASS,
-  dialogButtonClass,
-} from '@/shared/ui';
+import { Dialog, DIALOG_LABEL_CLASS, dialogButtonClass } from '@/shared/ui';
 import {
   formFor,
   toPayload,
@@ -100,7 +96,6 @@ export function TargetDialog({
   const set = (patch: Partial<TargetForm>) => setForm({ ...form, ...patch });
   const input = (id: keyof TargetFormErrors) => ({
     id: `target-${id}`,
-    className: DIALOG_INPUT_CLASS,
     'aria-invalid': Boolean(errors[id]),
     'aria-describedby': errors[id] ? `target-${id}-error` : undefined,
   });
@@ -149,7 +144,7 @@ export function TargetDialog({
           </button>
           <button
             type="submit"
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
             disabled={busy}
           >
             {busy ? '저장 중' : accountOnly ? '저장하고 연결' : '저장'}
@@ -161,7 +156,7 @@ export function TargetDialog({
         {!accountOnly && (
           <Group title="기본">
             <Field id="target-name" label="이름" error={errors.name}>
-              <input
+              <TextInput
                 {...input('name')}
                 required
                 maxLength={80}
@@ -172,9 +167,9 @@ export function TargetDialog({
             </Field>
             {!isLocal && (
               <Field id="target-protocol" label="연결 방식">
-                <select
+                <SelectField
                   id="target-protocol"
-                  className={DIALOG_INPUT_CLASS}
+
                   value={form.protocol}
                   onChange={(event) =>
                     setForm(
@@ -184,7 +179,7 @@ export function TargetDialog({
                 >
                   <option value="vnc">화면 공유 (VNC)</option>
                   <option value="rdp">Windows 원격 데스크톱 (RDP)</option>
-                </select>
+                </SelectField>
               </Field>
             )}
           </Group>
@@ -202,7 +197,7 @@ export function TargetDialog({
                 }
                 error={errors.host}
               >
-                <input
+                <TextInput
                   {...input('host')}
                   inputMode="decimal"
                   maxLength={15}
@@ -218,7 +213,7 @@ export function TargetDialog({
               hint="VNC는 보통 5900, RDP는 3389입니다."
               error={errors.port}
             >
-              <input
+              <TextInput
                 {...input('port')}
                 required
                 inputMode="numeric"
@@ -239,7 +234,7 @@ export function TargetDialog({
               hint="넣으면 꺼진 컴퓨터를 원격으로 켤 수 있습니다."
               error={errors.wakeMac}
             >
-              <input
+              <TextInput
                 {...input('wakeMac')}
                 maxLength={17}
                 placeholder="00:00:5E:00:53:01"
@@ -263,9 +258,9 @@ export function TargetDialog({
               kept ? '비워 두면 저장된 사용자 이름을 그대로 씁니다.' : undefined
             }
           >
-            <input
+            <TextInput
               id="target-username"
-              className={DIALOG_INPUT_CLASS}
+
               autoComplete="off"
               maxLength={255}
               value={form.username}
@@ -283,9 +278,9 @@ export function TargetDialog({
             error={errors.password}
           >
             <div className="relative">
-              <input
+              <TextInput
                 {...input('password')}
-                className={`${DIALOG_INPUT_CLASS} pr-10`}
+                className="pr-11"
                 type={reveal ? 'text' : 'password'}
                 autoComplete="new-password"
                 maxLength={1024}
@@ -301,7 +296,7 @@ export function TargetDialog({
                 aria-label={reveal ? '암호 숨기기' : '암호 보기'}
                 aria-pressed={reveal}
                 onClick={() => setReveal(!reveal)}
-                className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-lg text-gray-400 hover:text-white"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-gray-400 hover:text-white"
               >
                 {reveal ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -309,7 +304,7 @@ export function TargetDialog({
           </Field>
           {!accountOnly && (
             <label className="flex items-start gap-2 text-sm text-gray-300">
-              <input
+              <ChoiceInput
                 type="checkbox"
                 className="mt-0.5"
                 checked={form.saveCredentials}

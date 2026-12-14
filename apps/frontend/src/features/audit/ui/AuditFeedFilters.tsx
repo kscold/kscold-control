@@ -1,3 +1,4 @@
+import { SelectField, TextInput } from '@/shared/ui/FormControls';
 import { SearchField } from '@/shared/ui/SearchField';
 import type { KeyboardEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
@@ -24,8 +25,6 @@ const domains: Record<AuditDomain, string> = {
   all: '모든 분류',
   ...AUDIT_DOMAIN_LABEL,
 };
-const input =
-  'h-11 w-full min-w-0 rounded-lg border border-gray-700 bg-gray-900 px-2 text-base text-gray-100 focus-visible:outline-emerald-400 sm:text-sm';
 const iconButton =
   'flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-800 hover:text-white disabled:opacity-40';
 
@@ -113,9 +112,9 @@ export function AuditFeedFilters({
             onChange={state.setSearchInput}
           />
         </div>
-        <select
+        <SelectField
           aria-label="조회 기간"
-          className={input}
+
           value={state.period}
           onChange={(event) => {
             const value = event.target.value;
@@ -127,10 +126,10 @@ export function AuditFeedFilters({
               {label}
             </option>
           ))}
-        </select>
-        <select
+        </SelectField>
+        <SelectField
           aria-label="기록 분류"
-          className={input}
+
           value={state.domain}
           onChange={(event) => {
             const value = event.target.value;
@@ -142,7 +141,7 @@ export function AuditFeedFilters({
               {label}
             </option>
           ))}
-        </select>
+        </SelectField>
         <button
           type="button"
           title="조회 조건 초기화"
@@ -156,9 +155,9 @@ export function AuditFeedFilters({
         {state.period === 'date' && (
           <label className="col-span-full flex min-w-0 items-center gap-3 text-sm text-gray-300">
             <span className="shrink-0">조회 날짜</span>
-            <input
+            <TextInput
               type="date"
-              className={`${input} sm:max-w-52`}
+              className="sm:max-w-52"
               value={state.day}
               aria-invalid={state.invalidDay}
               onChange={(event) => state.setDay(event.target.value)}

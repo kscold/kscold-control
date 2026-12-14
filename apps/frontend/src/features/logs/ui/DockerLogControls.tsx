@@ -1,3 +1,4 @@
+import { ChoiceInput, SelectField, TextInput } from '@/shared/ui/FormControls';
 import { useEffect, useState } from 'react';
 import { History, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { formatBytes, formatShortDateTime } from '@/shared/lib';
@@ -5,7 +6,7 @@ import { Dialog } from '@/shared/ui/Dialog';
 import { LIVE_SOURCE_ID } from '../lib/logs.constants';
 import type { useLogs } from '../model/useLogs';
 import { LogToolButton } from './LogToolButton';
-import { logAction, logInput } from './logs.styles';
+import { logAction } from './logs.styles';
 
 const ranges = [
   ['none', '전체 기간'],
@@ -30,9 +31,9 @@ function Controls({ model: m }: { model: LogControls }) {
     <div className="space-y-2">
       <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_10rem_auto]">
         <div className="flex min-w-0 gap-2">
-          <select
+          <SelectField
             aria-label="로그 원본"
-            className={logInput}
+
             value={m.selectedSourceId}
             onChange={(e) => m.setSelectedSourceId(e.target.value)}
           >
@@ -43,7 +44,7 @@ function Controls({ model: m }: { model: LogControls }) {
                 {source.compressed ? ' (.gz)' : ''}
               </option>
             ))}
-          </select>
+          </SelectField>
           <LogToolButton
             icon={RefreshCw}
             label="보관 목록 새로고침"
@@ -52,8 +53,7 @@ function Controls({ model: m }: { model: LogControls }) {
             onClick={m.loadArchiveSources}
           />
         </div>
-        <select
-          className={logInput}
+        <SelectField
           aria-label="조회 기간"
           value={m.dockerSince}
           onChange={(event) => {
@@ -68,13 +68,12 @@ function Controls({ model: m }: { model: LogControls }) {
               {label}
             </option>
           ))}
-        </select>
+        </SelectField>
         <label className="flex min-h-11 items-center gap-2 text-sm text-gray-200 lg:px-2">
-          <input
+          <ChoiceInput
             type="checkbox"
             checked={m.dockerTimestamps}
             onChange={(e) => m.setDockerTimestamps(e.target.checked)}
-            className="size-4 accent-blue-500"
           />
           시각 표시
         </label>
@@ -95,18 +94,18 @@ function Controls({ model: m }: { model: LogControls }) {
         <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
           <label className="min-w-0 text-xs text-gray-400">
             시작 시각
-            <input
+            <TextInput
               type="datetime-local"
-              className={logInput}
+
               value={m.dockerStartAt}
               onChange={(e) => m.setDockerStartAt(e.target.value)}
             />
           </label>
           <label className="min-w-0 text-xs text-gray-400">
             끝 시각
-            <input
+            <TextInput
               type="datetime-local"
-              className={logInput}
+
               value={m.dockerEndAt}
               onChange={(e) => m.setDockerEndAt(e.target.value)}
             />

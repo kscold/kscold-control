@@ -1,3 +1,4 @@
+import { ChoiceInput, TextInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
 import { Dialog, dialogButtonClass } from '@/shared/ui';
 import {
@@ -18,8 +19,6 @@ interface Props {
   ) => Promise<void>;
 }
 
-const FIELD =
-  'min-h-11 min-w-0 w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-base sm:text-sm text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:text-gray-400';
 const HINT = 'text-xs leading-5 text-gray-400';
 
 /** 정리 대상 등록·수정 모달 (열려 있을 때만 그린다) */
@@ -124,7 +123,7 @@ export function WorktreeCleanupFormModal({
           <button
             type="submit"
             disabled={submitting}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {submitting ? '저장 중…' : isEdit ? '저장' : '대상 추가'}
           </button>
@@ -133,50 +132,40 @@ export function WorktreeCleanupFormModal({
     >
       <div className="space-y-4 [overflow-wrap:anywhere]">
         <div className="space-y-1">
-          <label
-            htmlFor="wt-name"
-            className="text-xs font-medium text-gray-300"
-          >
+          <label htmlFor="wt-name" className="form-label">
             이름
           </label>
-          <input
+          <TextInput
             id="wt-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             disabled={isEdit}
             placeholder="예: projectbeta-review"
-            className={`${FIELD} font-mono`}
+            className="font-mono"
           />
         </div>
         <div className="space-y-1">
-          <label
-            htmlFor="wt-description"
-            className="text-xs font-medium text-gray-300"
-          >
+          <label htmlFor="wt-description" className="form-label">
             설명 (선택)
           </label>
-          <input
+          <TextInput
             id="wt-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={500}
-            className={FIELD}
           />
         </div>
         <div className="space-y-1">
-          <label
-            htmlFor="wt-root"
-            className="text-xs font-medium text-gray-300"
-          >
+          <label htmlFor="wt-root" className="form-label">
             정리 루트
           </label>
-          <input
+          <TextInput
             id="wt-root"
             value={rootPath}
             onChange={(e) => setRootPath(e.target.value)}
             disabled={isEdit}
             placeholder="/home/example/Desktop/projectbeta-review/.worktrees"
-            className={`${FIELD} font-mono`}
+            className="font-mono"
             aria-describedby="wt-root-hint"
           />
           <p id="wt-root-hint" className={HINT}>
@@ -186,13 +175,10 @@ export function WorktreeCleanupFormModal({
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1">
-            <label
-              htmlFor="wt-keep"
-              className="text-xs font-medium text-gray-300"
-            >
+            <label htmlFor="wt-keep" className="form-label">
               최근 작업 남길 개수
             </label>
-            <input
+            <TextInput
               id="wt-keep"
               type="number"
               inputMode="numeric"
@@ -200,22 +186,18 @@ export function WorktreeCleanupFormModal({
               max={100}
               value={keepRecent}
               onChange={(e) => setKeepRecent(e.target.value)}
-              className={FIELD}
             />
           </div>
           <div className="space-y-1">
-            <label
-              htmlFor="wt-time"
-              className="text-xs font-medium text-gray-300"
-            >
+            <label htmlFor="wt-time" className="form-label">
               매일 실행 시각
             </label>
-            <input
+            <TextInput
               id="wt-time"
               type="time"
               value={scheduleTime}
               onChange={(e) => setScheduleTime(e.target.value)}
-              className={FIELD}
+
               aria-describedby="wt-time-hint"
             />
             <p id="wt-time-hint" className={HINT}>
@@ -224,17 +206,14 @@ export function WorktreeCleanupFormModal({
           </div>
         </div>
         <div className="space-y-1">
-          <label
-            htmlFor="wt-refs"
-            className="text-xs font-medium text-gray-300"
-          >
+          <label htmlFor="wt-refs" className="form-label">
             기준 브랜치 (쉼표로 구분)
           </label>
-          <input
+          <TextInput
             id="wt-refs"
             value={baseRefs}
             onChange={(e) => setBaseRefs(e.target.value)}
-            className={`${FIELD} font-mono`}
+            className="font-mono"
             aria-describedby="wt-refs-hint"
           />
           <p id="wt-refs-hint" className={HINT}>
@@ -242,12 +221,12 @@ export function WorktreeCleanupFormModal({
           </p>
         </div>
         <div className="flex items-start gap-2.5 rounded-lg border border-gray-800 bg-gray-950/50 px-3 py-2.5">
-          <input
+          <ChoiceInput
             id="wt-protect"
             type="checkbox"
             checked={protectUnmerged}
             onChange={(e) => setProtectUnmerged(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-emerald-500"
+            className="mt-0.5"
           />
           <div>
             <label htmlFor="wt-protect" className="block text-sm text-gray-200">
@@ -260,12 +239,12 @@ export function WorktreeCleanupFormModal({
           </div>
         </div>
         <div className="flex items-start gap-2.5 rounded-lg border border-gray-800 bg-gray-950/50 px-3 py-2.5">
-          <input
+          <ChoiceInput
             id="wt-enabled"
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-emerald-500"
+            className="mt-0.5"
           />
           <label htmlFor="wt-enabled" className="block text-sm text-gray-200">
             매일 자동 정리

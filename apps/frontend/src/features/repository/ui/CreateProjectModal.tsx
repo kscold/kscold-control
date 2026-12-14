@@ -1,10 +1,6 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
-import {
-  DIALOG_INPUT_CLASS,
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-} from '@/shared/ui';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 
 interface CreateProjectModalProps {
   open: boolean;
@@ -61,7 +57,7 @@ export function CreateProjectModal({
             type="button"
             onClick={handleSubmit}
             disabled={!name || submitting}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             {submitting ? '생성 중...' : '생성'}
           </button>
@@ -73,13 +69,12 @@ export function CreateProjectModal({
           <label htmlFor="create-project-name" className={DIALOG_LABEL_CLASS}>
             프로젝트명
           </label>
-          <input
+          <TextInput
             id="create-project-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="sampleproject"
-            className={DIALOG_INPUT_CLASS}
           />
           <p className="mt-1 text-[11px] text-gray-500">
             소문자/숫자/하이픈/언더스코어
@@ -93,13 +88,12 @@ export function CreateProjectModal({
           >
             설명 (선택)
           </label>
-          <input
+          <TextInput
             id="create-project-description"
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="회사 샘플 프로젝트 백엔드 소스"
-            className={DIALOG_INPUT_CLASS}
           />
         </div>
 

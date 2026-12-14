@@ -1,10 +1,6 @@
+import { ChoiceInput, TextInput } from '@/shared/ui/FormControls';
 import { Network } from 'lucide-react';
-import {
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-} from '@/shared/ui';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 import type { CreateMappingForm } from '../model/network.types';
 
 interface CreateMappingModalProps {
@@ -16,8 +12,6 @@ interface CreateMappingModalProps {
   onSubmit: () => void;
   onClose: () => void;
 }
-
-const FIELD_CLASS = dialogInputClass('purple');
 
 export function CreateMappingModal({
   form,
@@ -49,7 +43,7 @@ export function CreateMappingModal({
             type="button"
             onClick={onSubmit}
             disabled={submitting || !canSubmit}
-            className={dialogButtonClass('purple')}
+            className={dialogButtonClass('primary')}
           >
             {submitting ? '추가 중...' : '추가'}
           </button>
@@ -62,11 +56,11 @@ export function CreateMappingModal({
             <label htmlFor="mapping-public-port" className={DIALOG_LABEL_CLASS}>
               외부 포트
             </label>
-            <input
+            <TextInput
               id="mapping-public-port"
               type="number"
               inputMode="numeric"
-              className={FIELD_CLASS}
+
               placeholder="예: 8080"
               value={form.publicPort}
               onChange={(e) => setForm({ ...form, publicPort: e.target.value })}
@@ -81,11 +75,11 @@ export function CreateMappingModal({
             >
               내부 포트
             </label>
-            <input
+            <TextInput
               id="mapping-private-port"
               type="number"
               inputMode="numeric"
-              className={FIELD_CLASS}
+
               placeholder="예: 8080"
               value={form.privatePort}
               onChange={(e) =>
@@ -104,11 +98,10 @@ export function CreateMappingModal({
                 key={protocol}
                 className="flex cursor-pointer items-center gap-2 text-sm text-gray-300"
               >
-                <input
+                <ChoiceInput
                   type="radio"
                   checked={form.protocol === protocol}
                   onChange={() => setForm({ ...form, protocol })}
-                  className="h-4 w-4 accent-purple-500"
                 />
                 {protocol}
               </label>
@@ -119,9 +112,9 @@ export function CreateMappingModal({
           <label htmlFor="mapping-description" className={DIALOG_LABEL_CLASS}>
             설명
           </label>
-          <input
+          <TextInput
             id="mapping-description"
-            className={FIELD_CLASS}
+
             placeholder="예: Web Server"
             value={form.description}
             onChange={(e) => setForm({ ...form, description: e.target.value })}

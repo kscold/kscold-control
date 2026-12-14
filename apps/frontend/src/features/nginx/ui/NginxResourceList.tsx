@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import { useRef, useState, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { SearchField } from '@/shared/ui/SearchField';
@@ -101,9 +102,9 @@ export function NginxResourceList<Item>({
               onChange={setSearch}
               inputRef={input}
             />
-            <select
+            <SelectField
               aria-label={`${label} 상태`}
-              className="h-11 rounded-lg border border-gray-700 bg-gray-900 px-3 text-sm text-white"
+              className="max-w-36"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
@@ -113,7 +114,7 @@ export function NginxResourceList<Item>({
                   {text}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
           {matches.length === 0 && (
             <div className="py-8 text-center text-sm">

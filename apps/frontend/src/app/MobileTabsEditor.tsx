@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/shared/ui/FormControls';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, RotateCcw } from 'lucide-react';
 import { Dialog, dialogButtonClass, FormError } from '@/shared/ui';
@@ -61,7 +62,7 @@ export function MobileTabsEditor({
             type="button"
             onClick={save}
             disabled={!paths.length}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             저장
           </button>
@@ -98,11 +99,11 @@ export function MobileTabsEditor({
               <label
                 className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 ${disabled ? '' : 'cursor-pointer'}`}
               >
-                <input
+                <ChoiceInput
                   type="checkbox"
                   checked={checked}
                   disabled={disabled}
-                  className="size-4 shrink-0 accent-blue-500"
+
                   onChange={() =>
                     setChosen(
                       checked

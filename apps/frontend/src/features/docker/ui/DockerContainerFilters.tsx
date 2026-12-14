@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import { SearchField } from '@/shared/ui/SearchField';
 import { RotateCcw } from 'lucide-react';
 import {
@@ -21,8 +22,6 @@ const groups: [Ownership, string][] = [
   ['managed', '관리 중'],
   ['external', '외부'],
 ];
-const field =
-  'h-11 min-w-0 w-full rounded-lg border border-gray-700 bg-gray-900 text-base text-gray-100 focus-visible:outline-blue-400 sm:text-sm';
 
 export function DockerContainerFilters({
   ownership,
@@ -64,10 +63,10 @@ export function DockerContainerFilters({
           value={query}
           onChange={onSearch}
         />
-        <select
+        <SelectField
           aria-label="실행 상태"
           value={status}
-          className={`${field} max-w-[7.5rem] px-2 sm:max-w-32`}
+          className="max-w-[7.5rem] sm:max-w-32"
           onChange={(event) => {
             const next = states.find(([key]) => key === event.target.value);
             if (next) onStatus(next[0]);
@@ -78,7 +77,7 @@ export function DockerContainerFilters({
               {label}
             </option>
           ))}
-        </select>
+        </SelectField>
         <button
           type="button"
           title="조회 조건 초기화"

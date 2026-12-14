@@ -1,3 +1,4 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { formatFullDateTime } from '@/shared/lib';
@@ -11,7 +12,6 @@ import {
   Dialog,
   SkeletonBlock,
   dialogButtonClass,
-  dialogInputClass,
 } from '@/shared/ui';
 import { mfaService } from '../api/mfa.service';
 import {
@@ -25,7 +25,7 @@ import { MfaSetupPanel } from './MfaSetupPanel';
 import { OtpInput } from './OtpInput';
 import { RecoveryCodesPanel } from './RecoveryCodesPanel';
 
-const CODE_INPUT_CLASS = `${dialogInputClass('emerald')} text-center font-mono tracking-[0.4em]`;
+const CODE_INPUT_CLASS = 'text-center font-mono';
 const LOW_RECOVERY_CODES = 2;
 
 type SettingsDialog =
@@ -88,7 +88,7 @@ function RegenerateCodesDialog({
           <button
             type="submit"
             disabled={!isCompleteOtp(form.code) || form.submitting}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {form.submitting ? '만드는 중...' : '새로 만들기'}
           </button>
@@ -148,7 +148,7 @@ function ConfirmPasswordDialog({
           <button
             type="submit"
             disabled={!form.code || form.submitting}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {form.submitting ? '확인 중...' : '다음'}
           </button>
@@ -158,7 +158,7 @@ function ConfirmPasswordDialog({
       <label htmlFor={passwordId} className={DIALOG_LABEL_CLASS}>
         비밀번호
       </label>
-      <input
+      <TextInput
         id={passwordId}
         ref={form.inputRef}
         type="password"
@@ -166,7 +166,6 @@ function ConfirmPasswordDialog({
         autoFocus
         value={form.code}
         onChange={(event) => form.setCode(event.target.value)}
-        className={dialogInputClass('emerald')}
       />
       {form.error && (
         <p role="alert" className="mt-2 text-sm text-red-400">
@@ -217,7 +216,7 @@ function EnrollDialog({
           <button
             type="submit"
             disabled={!isCompleteOtp(form.code) || form.submitting}
-            className={dialogButtonClass('emerald')}
+            className={dialogButtonClass('primary')}
           >
             {form.submitting ? '확인 중...' : '켜기'}
           </button>
@@ -264,7 +263,7 @@ function RecoveryCodesDialog({
           type="button"
           disabled={!saved}
           onClick={onClose}
-          className={dialogButtonClass('emerald')}
+          className={dialogButtonClass('primary')}
         >
           완료
         </button>
@@ -398,7 +397,7 @@ export function MfaSettingsSection() {
                     setNotice('');
                     setDialog({ kind: 'password' });
                   }}
-                  className={dialogButtonClass('emerald')}
+                  className={dialogButtonClass('primary')}
                 >
                   2단계 인증 켜기
                 </button>

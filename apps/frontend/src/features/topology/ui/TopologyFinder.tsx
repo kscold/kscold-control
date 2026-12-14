@@ -1,3 +1,4 @@
+import { SelectField, TextInput } from '@/shared/ui/FormControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Node } from '@xyflow/react';
 import { Box, ChevronRight, Globe, Search, Server } from 'lucide-react';
@@ -11,8 +12,6 @@ interface Props {
 }
 
 const icons = { infra: Server, container: Box, site: Globe };
-const field =
-  'h-11 min-w-0 rounded-lg border border-gray-700 bg-gray-950 px-2.5 text-gray-100 focus-visible:outline-sky-400';
 
 export function TopologyFinder({ nodes, onChoose, onClose }: Props) {
   const [query, setQuery] = useState('');
@@ -34,12 +33,12 @@ export function TopologyFinder({ nodes, onChoose, onClose }: Props) {
     >
       <div className="sticky -top-4 z-10 -mt-4 bg-gray-900 pt-4">
         <div className="flex gap-2">
-          <input
+          <TextInput
             ref={input}
             type="search"
             aria-label="노드 검색"
             placeholder="이름, 도메인, 상태"
-            className={field + ' flex-1 text-base sm:text-sm'}
+            className="flex-1"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -53,10 +52,10 @@ export function TopologyFinder({ nodes, onChoose, onClose }: Props) {
               }
             }}
           />
-          <select
+          <SelectField
             aria-label="노드 분류"
             value={group}
-            className={field + ' w-28 text-sm'}
+            className="w-28"
             onChange={(event) => {
               const entry = categories.find(
                 ([key]) => key === event.target.value,
@@ -69,7 +68,7 @@ export function TopologyFinder({ nodes, onChoose, onClose }: Props) {
                 {name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </div>
         <p role="status" className="py-3 text-xs tabular-nums text-gray-400">
           {matches.length}개 / 전체 {items.length}개

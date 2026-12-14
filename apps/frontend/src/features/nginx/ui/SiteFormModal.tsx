@@ -1,9 +1,5 @@
-import {
-  DIALOG_LABEL_CLASS,
-  Dialog,
-  dialogButtonClass,
-  dialogInputClass,
-} from '@/shared/ui';
+import { ChoiceInput, TextInput } from '@/shared/ui/FormControls';
+import { DIALOG_LABEL_CLASS, Dialog, dialogButtonClass } from '@/shared/ui';
 import type { CreateNginxSiteDto } from '../model/nginx.types';
 import { UpstreamField } from './UpstreamField';
 
@@ -14,8 +10,6 @@ interface SiteFormModalProps {
   onSubmit: () => void;
   onClose: () => void;
 }
-
-const FIELD_CLASS = dialogInputClass('blue');
 
 export function SiteFormModal({
   editingName,
@@ -42,7 +36,7 @@ export function SiteFormModal({
           <button
             type="button"
             onClick={onSubmit}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             {editingName ? '저장' : '추가'}
           </button>
@@ -54,9 +48,9 @@ export function SiteFormModal({
           <label htmlFor="site-form-name" className={DIALOG_LABEL_CLASS}>
             설정 파일 이름
           </label>
-          <input
+          <TextInput
             id="site-form-name"
-            className={FIELD_CLASS}
+
             placeholder="예: my-app"
             value={form.name}
             disabled={!!editingName}
@@ -67,9 +61,9 @@ export function SiteFormModal({
           <label htmlFor="site-form-domain" className={DIALOG_LABEL_CLASS}>
             도메인
           </label>
-          <input
+          <TextInput
             id="site-form-domain"
-            className={FIELD_CLASS}
+
             placeholder="예: app.example.com"
             value={form.domain}
             onChange={(e) => setForm({ ...form, domain: e.target.value })}
@@ -81,22 +75,20 @@ export function SiteFormModal({
         />
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-            <input
+            <ChoiceInput
               type="checkbox"
               checked={form.ssl}
               onChange={(e) => setForm({ ...form, ssl: e.target.checked })}
-              className="h-4 w-4 rounded accent-blue-500"
             />
             SSL (HTTPS)
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-            <input
+            <ChoiceInput
               type="checkbox"
               checked={form.websocket}
               onChange={(e) =>
                 setForm({ ...form, websocket: e.target.checked })
               }
-              className="h-4 w-4 rounded accent-blue-500"
             />
             WebSocket
           </label>
@@ -106,16 +98,16 @@ export function SiteFormModal({
             <p className="text-xs text-gray-500">
               SSL 인증서 경로 (비워두면 기본 경로 사용)
             </p>
-            <input
+            <TextInput
               aria-label="SSL 인증서 경로"
-              className={FIELD_CLASS}
+
               placeholder={`/etc/nginx/ssl/${form.domain || 'domain'}/fullchain.pem`}
               value={form.sslCert}
               onChange={(e) => setForm({ ...form, sslCert: e.target.value })}
             />
-            <input
+            <TextInput
               aria-label="SSL 개인 키 경로"
-              className={FIELD_CLASS}
+
               placeholder={`/etc/nginx/ssl/${form.domain || 'domain'}/privkey.pem`}
               value={form.sslKey}
               onChange={(e) => setForm({ ...form, sslKey: e.target.value })}

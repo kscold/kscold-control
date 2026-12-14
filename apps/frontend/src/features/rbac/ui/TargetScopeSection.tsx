@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { ChoiceInput } from '@/shared/ui/FormControls';
 
 export interface ScopeItem {
   id: string;
@@ -114,7 +115,7 @@ export function TargetScopeSection({
           {items.map((item) => (
             <label
               key={item.id}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-white/10 bg-slate-900/70 px-2.5 py-2 text-xs text-slate-200"
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border border-white/10 bg-slate-900/70 px-2.5 py-2 text-xs text-slate-200"
             >
               <span className="min-w-0 break-words">
                 {item.label}
@@ -124,8 +125,7 @@ export function TargetScopeSection({
                   </span>
                 )}
               </span>
-              <input
-                type="checkbox"
+              <ChoiceInput
                 checked={draftIds.includes(item.id)}
                 onChange={(event) =>
                   setDraftIds((current) =>
@@ -134,7 +134,7 @@ export function TargetScopeSection({
                       : current.filter((id) => id !== item.id),
                   )
                 }
-                className={`h-4 w-4 shrink-0 ${colors.checkbox}`}
+                className={colors.checkbox}
               />
             </label>
           ))}

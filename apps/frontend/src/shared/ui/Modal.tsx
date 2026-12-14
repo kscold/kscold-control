@@ -35,7 +35,7 @@ export const Modal = () => {
           <button
             type="button"
             onClick={handleConfirm}
-            className={dialogButtonClass('blue')}
+            className={dialogButtonClass('primary')}
           >
             확인
           </button>

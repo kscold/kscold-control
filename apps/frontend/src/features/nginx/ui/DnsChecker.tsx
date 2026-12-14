@@ -1,3 +1,4 @@
+import { TextInput } from '@/shared/ui/FormControls';
 import { RefreshCw, Search, Server } from 'lucide-react';
 import { CopyTextButton } from '@/shared/ui/CopyTextButton';
 import { useNginxDns } from '../model/useNginxDns';
@@ -74,7 +75,7 @@ export function DnsChecker({ domain, setDomain }: DnsCheckerProps) {
           개별 도메인 DNS 확인
         </label>
         <div className="flex gap-2">
-          <input
+          <TextInput
             id="dns-domain"
             autoCapitalize="none"
             spellCheck={false}
@@ -85,7 +86,7 @@ export function DnsChecker({ domain, setDomain }: DnsCheckerProps) {
               resetLookup();
               setDomain(e.target.value);
             }}
-            className="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-700 bg-gray-900 px-3 text-base text-white placeholder:text-gray-500 sm:text-sm"
+            className="flex-1"
           />
           <button
             type="submit"

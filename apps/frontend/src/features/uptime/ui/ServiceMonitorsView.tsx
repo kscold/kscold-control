@@ -1,3 +1,4 @@
+import { SelectField } from '@/shared/ui/FormControls';
 import { SearchField } from '@/shared/ui/SearchField';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -91,18 +92,18 @@ export function ServiceMonitorsView() {
               value={query}
               onChange={setQuery}
             />
-            <select
+            <SelectField
               aria-label="상태"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="h-11 max-w-1/2 rounded-lg border border-gray-700 bg-gray-900 px-2 text-base text-white md:text-sm"
+              className="max-w-1/2"
             >
               {options.map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
-            </select>
+            </SelectField>
           </div>
         )}
         <button

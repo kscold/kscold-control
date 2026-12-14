@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, Search, WrapText } from 'lucide-react';
+import { ArrowDownToLine, WrapText } from 'lucide-react';
 import type { useLogs } from '../model/useLogs';
 import { LogToolButton } from './LogToolButton';
-import { logInput } from './logs.styles';
+import { SearchField } from '@/shared/ui/SearchField';
 
 function tone(line: string) {
   if (/error/i.test(line)) return 'text-red-300';
@@ -67,17 +67,11 @@ export function LogOutput({
   return (
     <>
       <div className="flex min-w-0 shrink-0 gap-2">
-        <label className="relative min-w-0 flex-1">
-          <Search size={16} className="absolute left-3 top-3.5 text-gray-400" />
-          <input
-            type="search"
-            value={searchTerm}
-            aria-label="로그 검색"
-            placeholder="로그 검색"
-            className={`${logInput} pl-9`}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </label>
+        <SearchField
+          label="로그 검색"
+          value={searchTerm}
+          onChange={setSearchTerm}
+        />
         <LogToolButton
           icon={WrapText}
           label="자동 줄바꿈"

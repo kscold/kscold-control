@@ -4,3 +4,4 @@ export * from './Modal';
 export * from './MarkdownRenderer';
 export * from './SkeletonBlock';
 export * from './FormError';
+export * from './FormControls';
