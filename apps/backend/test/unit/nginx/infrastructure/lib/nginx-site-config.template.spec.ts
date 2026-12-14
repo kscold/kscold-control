@@ -55,7 +55,7 @@ describe('renderNginxSiteConfig', () => {
     expect(config).not.toContain('8443');
   });
 
-  it('앱에는 실제 접속 주소가 담긴 $remote_addr 를 X-Real-IP·X-Forwarded-For 로 넘김', () => {
+  it('앱에는 실제 접속 주소만 넘기고 클라이언트가 써 넣은 X-Forwarded-For 는 버림', () => {
     const config = renderNginxSiteConfig({
       ...base,
       ssl: true,
@@ -66,9 +66,20 @@ describe('renderNginxSiteConfig', () => {
       config.match(/proxy_set_header X-Real-IP \$remote_addr;/g),
     ).toHaveLength(2);
     expect(
-      config.match(
-        /proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;/g,
-      ),
+      config.match(/proxy_set_header X-Forwarded-For \$remote_addr;/g),
+    ).toHaveLength(2);
+    expect(config).not.toContain('$proxy_add_x_forwarded_for');
+  });
+
+  it('nginx 의 요청 ID 를 앱에 넘겨 nginx 기록과 앱 기록을 이어 볼 수 있게 함', () => {
+    const config = renderNginxSiteConfig({
+      ...base,
+      ssl: true,
+      websocket: true,
+    });
+
+    expect(
+      config.match(/proxy_set_header X-Request-Id \$request_id;/g),
     ).toHaveLength(2);
   });
 });

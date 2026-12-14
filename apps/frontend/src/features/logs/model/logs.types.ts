@@ -28,7 +28,12 @@ export interface DockerLogArchiveSource {
 
 /** 서버가 알려 주는 로그 읽는 방식 — 화면에서 출처 설명에만 쓴다 */
 export type LogSourceKind =
-  'control-out' | 'control-err' | 'docker' | 'container-file' | 'host-file';
+  | 'control-out'
+  | 'control-err'
+  | 'control-http'
+  | 'docker'
+  | 'container-file'
+  | 'host-file';
 
 export interface LogSourceSummary {
   id: string;

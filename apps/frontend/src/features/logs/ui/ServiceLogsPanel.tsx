@@ -18,6 +18,7 @@ import { LogViewport } from './LogViewport';
 const KIND_LABEL: Record<LogSourceKind, string> = {
   'control-out': 'Control 실행 출력',
   'control-err': 'Control 오류 출력',
+  'control-http': 'Control 요청 기록',
   docker: '컨테이너 출력',
   'container-file': '컨테이너 안 로그 파일',
   'host-file': '이 컴퓨터의 로그 파일',

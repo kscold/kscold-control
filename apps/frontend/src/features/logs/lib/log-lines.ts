@@ -5,9 +5,12 @@ const ANSI_PATTERN = /\u001b\[[0-9;?]*[A-Za-z]/g;
 /** PM2 가 붙인 시각 뒤에 앱이 같은 시각을 한 번 더 찍은 줄 (`시각: 시각 info …`) */
 const DOUBLE_TIMESTAMP_PATTERN =
   /^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)(?::)?\s+\1(?=\s)/;
-/** 접속 기록의 응답 코드: `"GET /path HTTP/1.1" 502` 꼴과 `status=502` 꼴 */
+/**
+ * 접속 기록의 응답 코드: `"GET /path HTTP/1.1" 502` 꼴, `status=502` 꼴,
+ * 공통 요청 기록 JSON 의 `"status":502`·`"statusCode":502` 꼴 (앱 로거가 JSON 을 한 번 더 감싸 따옴표가 `\"` 로 바뀐 줄 포함)
+ */
 const ACCESS_STATUS_PATTERN =
-  /"[A-Z]+ [^"]* HTTP\/[0-9.]+" (\d{3}) |\bstatus=(\d{3})\b/;
+  /"[A-Z]+ [^"]* HTTP\/[0-9.]+" (\d{3}) |\bstatus=(\d{3})\b|\\?"status(?:Code)?\\?"\s*:\s*(\d{3})\b/;
 const ERROR_LEVEL_PATTERN =
   /\b(?:fatal|panic|emerg|alert|crit(?:ical)?|error|err)\b|\b(?:exception|traceback)\b|"level"\s*:\s*(?:50|60)\b/i;
 const WARN_LEVEL_PATTERN = /\bwarn(?:ing)?\b|"level"\s*:\s*40\b/i;
@@ -27,7 +30,7 @@ export function normalizeLogLine(line: string): string {
 export function classifyLogLine(line: string): LogLevel {
   const access = ACCESS_STATUS_PATTERN.exec(line);
   if (access) {
-    const status = Number(access[1] ?? access[2]);
+    const status = Number(access[1] ?? access[2] ?? access[3]);
     if (status >= 500) return 'error';
     if (status >= 400) return 'warn';
     return 'info';

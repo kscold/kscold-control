@@ -1,7 +1,75 @@
-const MAX_STRING_LENGTH = 2_048;
-const MAX_ARRAY_ITEMS = 25;
+import { createHash } from 'crypto';
+
+// 크기 한도는 서비스 공통 요청 기록 규칙과 같다
+const MAX_STRING_LENGTH = 200;
+const MAX_ARRAY_ITEMS = 20;
 const MAX_OBJECT_KEYS = 50;
-const MAX_DEPTH = 6;
+const MAX_DEPTH = 5;
+/** 본문 한 건이 요청 기록 한 줄에서 차지할 수 있는 최대 글자 수 */
+const MAX_BODY_JSON_LENGTH = 2_048;
+
+/** 키 이름에 이 낱말이 들어 있으면 값을 가린다 */
+const SENSITIVE_KEY_PARTS = [
+  'password',
+  'passwd',
+  'secret',
+  'token',
+  'authorization',
+  'cookie',
+  'apikey',
+  'privatekey',
+  'credential',
+  'cardnumber',
+  'cvc',
+  'cvv',
+  'rrn',
+  'ssn',
+  'residentnumber',
+  'accountnumber',
+  'bankaccount',
+];
+/** 키 이름이 정확히 이것이면 값을 가린다 */
+const SENSITIVE_KEYS = new Set([
+  'pwd',
+  'pin',
+  'otp',
+  'code',
+  'authcode',
+  'verificationcode',
+  'session',
+  'sessionid',
+  'setcookie',
+  'envfile',
+  'encryptedpayload',
+  'authtag',
+  'iv',
+]);
+/** 사람을 알아볼 수 있는 값 */
+const PERSONAL_KEYS = new Set([
+  'phone',
+  'phonenumber',
+  'mobile',
+  'tel',
+  'address',
+  'birth',
+  'birthday',
+  'birthdate',
+  'realname',
+  'fullname',
+]);
+/** 사용자가 쓴 글이나 설정 본문은 내용 대신 길이만 남긴다 */
+const CONTENT_KEYS = new Set([
+  'content',
+  'text',
+  'message',
+  'html',
+  'markdown',
+  'description',
+]);
+/** 로그인·가입·비밀번호 경로는 본문의 키 이름만 남긴다 */
+const AUTH_BODY_PATH =
+  /\/auth\/(?:login|register|signup|password|mfa|totp|otp|recovery|reset)(?:\/|$)/;
+const REDACTED = '***REDACTED***';
 
 const UPLOAD_SESSION_CREATE_PATH =
   /\/repository\/projects\/[^/]+\/upload-sessions\/?$/;
@@ -9,34 +77,49 @@ const UPLOAD_SESSION_BATCH_PATH =
   /\/repository\/projects\/[^/]+\/upload-sessions\/[^/]+\/batches\/\d+\/?$/;
 
 function isSensitiveQueryParameter(key: string): boolean {
-  const normalized = key.replace(/[-_]/g, '').toLowerCase();
-  return (
-    normalized.includes('password') ||
-    normalized.includes('secret') ||
-    normalized.includes('token') ||
-    normalized === 'authorization' ||
-    normalized === 'apikey' ||
-    normalized === 'signature'
-  );
+  return isSensitiveField(key) || normalizeKey(key) === 'signature';
+}
+
+function normalizeKey(key: string): string {
+  return key.replace(/[-_]/g, '').toLowerCase();
 }
 
 function isSensitiveField(key: string): boolean {
-  const normalized = key.replace(/[-_]/g, '').toLowerCase();
+  const normalized = normalizeKey(key);
   return (
-    normalized.includes('password') ||
-    normalized.includes('secret') ||
-    normalized.endsWith('token') ||
-    normalized === 'authorization' ||
-    normalized === 'apikey' ||
-    normalized === 'privatekey' ||
-    normalized === 'credential' ||
-    normalized === 'cookie' ||
-    normalized === 'setcookie' ||
-    normalized === 'envfile' ||
-    normalized === 'encryptedpayload' ||
-    normalized === 'authtag' ||
-    normalized === 'iv'
+    SENSITIVE_KEYS.has(normalized) ||
+    SENSITIVE_KEY_PARTS.some((part) => normalized.includes(part))
   );
+}
+
+function isEmailField(key: string): boolean {
+  return normalizeKey(key).endsWith('email');
+}
+
+/** 같은 주소인지만 알 수 있게 짧은 지문으로 바꾼다 (가독의 subjectFingerprint 와 같은 방식) */
+function emailFingerprint(value: string): string {
+  const digest = createHash('sha256')
+    .update(value.trim().toLowerCase())
+    .digest('hex');
+  return `fp:${digest.slice(0, 12)}`;
+}
+
+function sanitizeField(
+  key: string,
+  value: unknown,
+  seen: WeakSet<object>,
+  depth: number,
+): unknown {
+  if (isSensitiveField(key)) return REDACTED;
+  const normalized = normalizeKey(key);
+  if (PERSONAL_KEYS.has(normalized)) return REDACTED;
+  if (typeof value === 'string') {
+    if (isEmailField(key) && value.includes('@')) {
+      return emailFingerprint(value);
+    }
+    if (CONTENT_KEYS.has(normalized)) return `[${value.length}자]`;
+  }
+  return sanitizeValue(value, seen, depth + 1);
 }
 
 function truncateString(value: string): string {
@@ -69,9 +152,7 @@ function sanitizeValue(
   const entries = Object.entries(value);
   const sanitized: Record<string, unknown> = {};
   for (const [key, nestedValue] of entries.slice(0, MAX_OBJECT_KEYS)) {
-    sanitized[key] = isSensitiveField(key)
-      ? '***REDACTED***'
-      : sanitizeValue(nestedValue, seen, depth + 1);
+    sanitized[key] = sanitizeField(key, nestedValue, seen, depth);
   }
   if (entries.length > MAX_OBJECT_KEYS) {
     sanitized.__omittedKeys = entries.length - MAX_OBJECT_KEYS;
@@ -117,6 +198,34 @@ function summarizeUploadBatch(body: unknown): Record<string, unknown> {
   };
 }
 
+function summarizeAuthBody(body: unknown): Record<string, unknown> {
+  const record = asRecord(body);
+  const email = Object.entries(record).find(
+    ([key, value]) =>
+      isEmailField(key) && typeof value === 'string' && value.includes('@'),
+  );
+  return {
+    fields: Object.keys(record).slice(0, MAX_OBJECT_KEYS),
+    ...(email ? { email: emailFingerprint(email[1] as string) } : {}),
+  };
+}
+
+/** 가린 뒤에도 너무 크면 앞부분만 남겨 요청 기록 한 줄이 커지지 않게 한다 */
+function limitBodySize(value: unknown): unknown {
+  let json: string | undefined;
+  try {
+    json = JSON.stringify(value);
+  } catch {
+    return '[본문을 글자로 바꿀 수 없어 생략]';
+  }
+  if (json === undefined || json.length <= MAX_BODY_JSON_LENGTH) return value;
+  return {
+    truncated: true,
+    length: json.length,
+    preview: json.slice(0, MAX_BODY_JSON_LENGTH),
+  };
+}
+
 export function sanitizeHttpRequestBody(
   body: unknown,
   method: string,
@@ -141,7 +250,9 @@ export function sanitizeHttpRequestBody(
     return summarizeUploadBatch(body);
   }
 
-  return sanitizeValue(body, new WeakSet<object>(), 0);
+  if (AUTH_BODY_PATH.test(path)) return summarizeAuthBody(body);
+
+  return limitBodySize(sanitizeValue(body, new WeakSet<object>(), 0));
 }
 
 export function sanitizeHttpRequestUrl(originalUrl: string): string {

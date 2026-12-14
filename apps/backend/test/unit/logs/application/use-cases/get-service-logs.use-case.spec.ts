@@ -58,6 +58,21 @@ describe('서비스별 로그 읽기', () => {
     });
   });
 
+  it('Control 요청 기록은 지금 쓰는 요청 기록 파일에서 읽는다', async () => {
+    fileLogReader.readLogs.mockResolvedValueOnce(['{"event":"http_request"}']);
+    const result = await useCase.execute({
+      sourceId: 'control:http',
+      lines: 30,
+      canReadDocker: false,
+    });
+    expect(fileLogReader.readLogs).toHaveBeenCalledWith(30, 'http-request');
+    expect(result).toMatchObject({
+      sourceId: 'control:http',
+      logs: ['{"event":"http_request"}'],
+      error: null,
+    });
+  });
+
   it('nginx 오류 기록은 stderr 만 넉넉히 읽은 뒤 요청한 줄 수만 돌려준다', async () => {
     serviceLogReader.readContainerOutput.mockResolvedValueOnce(
       Array.from({ length: 30 }, (_, index) => `line ${index}`),
