@@ -1,0 +1,36 @@
+@media (prefers-reduced-motion: no-preference) {
+  .control-intro use[href$='#rim'] {
+    stroke-dasharray: 1;
+    animation: trace-rim 420ms cubic-bezier(0.22, 0.7, 0.23, 1) backwards;
+  }
+  .control-intro use[href$='#initial'] {
+    animation: settle-initial 240ms ease-out backwards;
+  }
+  .control-intro use[href$='#crystal'] {
+    animation: set-crystal 240ms 180ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+}
+
+@keyframes trace-rim {
+  from {
+    stroke-dashoffset: 0.7;
+    opacity: 0.5;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes settle-initial {
+  from {
+    opacity: 0.6;
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes set-crystal {
+  from {
+    opacity: 0;
+    transform: translate(-5px, 3px);
+  }
+}

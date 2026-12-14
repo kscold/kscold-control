@@ -63,7 +63,10 @@ export function SearchField({
           className="absolute inset-y-0 right-0 grid w-11 place-items-center text-gray-400 hover:text-white"
           onClick={clear}
         >
-          <X size={16} />
+          <X
+            size={16}
+            className="motion-safe:animate-in fade-in zoom-in-90 duration-150"
+          />
         </button>
       )}
     </div>

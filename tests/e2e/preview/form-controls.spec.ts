@@ -33,6 +33,48 @@ async function checkFields(page: Page, coarse: boolean) {
   expect(new Set(metrics.map((field) => field.border)).size).toBe(1);
   await expectNoOverflow(page);
 }
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`로그인 로고와 가입 탭이 동작 줄이기 설정을 따른다: ${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.route('https://fonts.googleapis.com/**', (r) => r.abort());
+    await page.route('/api/auth/registration', readOnly({ enabled: true }));
+    await page.goto('/login');
+    const pieces = page.locator('.control-intro use');
+    await expect(pieces).toHaveCount(3);
+    await expect
+      .poll(() =>
+        pieces.evaluateAll((nodes) =>
+          nodes.every((node) => node.getBoundingClientRect().width > 0),
+        ),
+      )
+      .toBe(true);
+    for (const piece of await pieces.all()) {
+      await expect(piece).toHaveCSS('animation-iteration-count', '1');
+      if (motion === 'reduce') {
+        await expect(piece).toHaveCSS('animation-name', 'none');
+      } else {
+        await expect(piece).not.toHaveCSS('animation-name', 'none');
+      }
+    }
+    const email = page.getByLabel('이메일', { exact: true });
+    await email.fill('demo@example.com');
+    const register = page.getByRole('button', { name: '회원가입 요청' });
+    await register.click();
+    await expect(register).toHaveAttribute('aria-pressed', 'true');
+    await expect(email).toHaveValue('demo@example.com');
+    await expect(
+      page.getByLabel('비밀번호 확인', { exact: true }),
+    ).toBeVisible();
+    const duration = await page
+      .locator('.auth-modes')
+      .evaluate((node) => getComputedStyle(node, '::after').transitionDuration);
+    expect(parseFloat(duration) > 0).toBe(motion !== 'reduce');
+    await expectNoOverflow(page);
+  });
+}
+
 for (const width of [320, 390, 768, 1280]) {
   const coarse = width <= 768;
   test.describe(width + 'px 공통 입력창', () => {

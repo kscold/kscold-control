@@ -1,17 +1,12 @@
 import type { ReactNode } from 'react';
+import { ControlMark } from '@/shared/ui/ControlMark';
 
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="auth-shell">
       <div className="auth-panel">
         <div className="mx-auto mb-5 size-14">
-          <img
-            src="/favicon.svg"
-            alt="kscold-control"
-            width={56}
-            height={56}
-            className="h-full w-full"
-          />
+          <ControlMark size={56} intro />
         </div>
         {children}
       </div>

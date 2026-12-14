@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, MoreHorizontal, Pencil, UserRound } from 'lucide-react';
+import { ControlMark } from '@/shared/ui/ControlMark';
 import { useAuthStore } from '@/shared/model';
 import { Dialog } from '@/shared/ui/Dialog';
 import { resolveMobileTabs, type NavigationItem } from './navigation';
@@ -54,7 +55,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
             to={to}
             end={to === '/'}
             className={({ isActive }) =>
-              `flex h-14 flex-col items-center justify-center gap-0.5 text-xs ${isActive ? 'text-blue-400' : 'text-gray-400 active:text-white'}`
+              `flex h-14 motion-safe:transition-colors flex-col items-center justify-center gap-0.5 text-xs ${isActive ? 'text-cyan-300' : 'text-gray-400 active:text-white'}`
             }
           >
             <Icon size={21} />
@@ -69,7 +70,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
             event.currentTarget.focus({ preventScroll: true });
             setView('more');
           }}
-          className={`flex h-14 flex-col items-center justify-center gap-0.5 text-xs ${open || inMore ? 'text-blue-400' : 'text-gray-400'}`}
+          className={`flex h-14 motion-safe:transition-colors flex-col items-center justify-center gap-0.5 text-xs ${open || inMore ? 'text-cyan-300' : 'text-gray-400'}`}
         >
           <MoreHorizontal size={22} /> 더보기
         </button>
@@ -79,6 +80,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
         onClose={() => setView('closed')}
         closeOnBackdrop
         title="더보기"
+        icon={<ControlMark size={22} />}
         footer={
           <>
             {!impersonation && (
@@ -120,7 +122,7 @@ export function MobileNavigation({ items }: { items: NavigationItem[] }) {
               to={to}
               onClick={() => setView('closed')}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-3 text-center text-xs ${isActive ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-200 active:bg-gray-700'}`
+                `flex flex-col items-center justify-center gap-1.5 rounded-lg px-1 py-3 text-center text-xs ${isActive ? 'bg-cyan-300/10 text-cyan-200 inset-ring inset-ring-cyan-300/25' : 'bg-gray-800 text-gray-200 active:bg-gray-700'}`
               }
             >
               <Icon size={21} />

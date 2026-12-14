@@ -109,7 +109,7 @@ export function LoginForm() {
       </p>
 
       {registrationEnabled && (
-        <div className="auth-modes mb-5 grid grid-cols-2 gap-1 rounded-lg p-1">
+        <div className="auth-modes mb-5 grid grid-cols-2">
           <button
             type="button"
             onClick={() => changeMode('login')}
@@ -132,7 +132,7 @@ export function LoginForm() {
       {error && (
         <div
           role="alert"
-          className="auth-error mb-4 rounded-lg border px-3 py-2.5 text-sm"
+          className="auth-error motion-safe:animate-in fade-in slide-in-from-top-1 duration-150 mb-4 rounded-lg border px-3 py-2.5 text-sm"
         >
           {error}
         </div>

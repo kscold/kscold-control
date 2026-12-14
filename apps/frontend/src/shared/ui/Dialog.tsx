@@ -167,7 +167,7 @@ function DialogPanel({
 
   return (
     <div
-      className={`fixed inset-0 flex items-end justify-center bg-black/60 backdrop-blur-[2px] motion-safe:animate-fade-in sm:items-center sm:p-4 ${
+      className={`fixed inset-0 flex items-end justify-center bg-black/60 backdrop-blur-[2px] motion-safe:animate-in fade-in duration-150 sm:items-center sm:p-4 ${
         role === 'alertdialog' ? 'z-[60]' : 'z-50'
       }`}
       onMouseDown={handleBackdropDown}
@@ -183,7 +183,7 @@ function DialogPanel({
         }
         tabIndex={-1}
         onKeyDown={trapFocus}
-        className={`flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-gray-700/80 bg-gray-900 pb-[env(safe-area-inset-bottom)] text-left shadow-2xl shadow-black/50 outline-none motion-safe:animate-sheet-in sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:border-b sm:pb-0 ${SIZE_CLASS[size]}`}
+        className={`flex max-h-[calc(100dvh-0.75rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-b-0 border-gray-700/80 bg-gray-900 pb-[env(safe-area-inset-bottom)] text-left shadow-2xl shadow-black/50 outline-none motion-safe:animate-in slide-in-from-bottom-3 duration-200 ease-out sm:slide-in-from-bottom-1 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl sm:border-b sm:pb-0 ${SIZE_CLASS[size]}`}
       >
         <div className="flex shrink-0 items-start gap-3 border-b border-gray-800 px-4 py-3.5 sm:px-5">
           {icon && <span className="mt-0.5 shrink-0">{icon}</span>}

@@ -14,7 +14,7 @@ export type DialogButtonTone = keyof typeof TONE_CLASS;
  * 휴대폰에서는 버튼들이 줄을 나눠 꽉 채우고, 넓은 화면에서는 오른쪽에 제 크기로 붙는다.
  */
 export function dialogButtonClass(tone: DialogButtonTone = 'neutral') {
-  return `inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors active:brightness-90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none ${TONE_CLASS[tone]}`;
+  return `inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium motion-safe:transition-colors active:brightness-90 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none ${TONE_CLASS[tone]}`;
 }
 
 export const DIALOG_LABEL_CLASS = 'form-label';

@@ -41,11 +41,23 @@
     color: var(--control-muted);
   }
   .auth-modes {
-    background: var(--control-surface);
+    position: relative;
+    border-bottom: 1px solid var(--control-divider);
+  }
+  .auth-modes::after {
+    content: '';
+    position: absolute;
+    inset: auto auto -1px 0;
+    width: 50%;
+    height: 2px;
+    background: var(--control-focus);
+    pointer-events: none;
+  }
+  .auth-modes:has(button:last-child[aria-pressed='true'])::after {
+    transform: translateX(100%);
   }
   .auth-modes button[aria-pressed='true'] {
-    background: var(--control-focus);
-    color: var(--control-ink);
+    color: var(--control-focus);
     font-weight: 600;
   }
   .auth-modes button:focus-visible {
@@ -229,6 +241,26 @@
   .form-search button:focus-visible {
     outline: 2px solid var(--control-focus);
     outline-offset: -4px;
+  }
+  .form-search:focus-within > svg,
+  .form-select select:focus-visible + svg {
+    color: var(--control-focus);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .form-control,
+    .auth-modes button,
+    .form-primary {
+      transition:
+        background-color 140ms ease-out,
+        border-color 140ms ease-out;
+    }
+    .form-search > svg,
+    .form-select > svg {
+      transition: color 140ms ease-out;
+    }
+    .auth-modes::after {
+      transition: transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1);
+    }
   }
   @media (forced-colors: active) {
     .form-select:has(> svg) select {
