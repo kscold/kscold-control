@@ -22,9 +22,13 @@ import {
 
 export const SERVICE_LOG_DEFAULT_LINES = 200;
 export const SERVICE_LOG_MAX_LINES = 5000;
-/** 한쪽 출력이나 오류 줄만 볼 때는 더 많이 읽어야 고른 뒤에도 줄 수가 찬다 */
-const FILTERED_READ_FACTOR = 20;
-const FILTERED_READ_MAX_LINES = 20_000;
+/**
+ * 한쪽 출력이나 오류 줄만 볼 때는 더 많이 읽어야 고른 뒤에도 줄 수가 찬다.
+ * docker logs --tail 은 두 출력을 합친 줄 수라, 접속 기록이 많은 nginx 는
+ * 2만 줄이어야 오류 기록을 한 시간 남짓 거슬러 볼 수 있다 (2만 줄 읽기 약 0.2초).
+ */
+const FILTERED_READ_FACTOR = 100;
+const FILTERED_READ_MAX_LINES = 50_000;
 /** 오류·경고로 보이는 줄 (filter: errors) */
 const ERROR_LINE_PATTERN =
   /(?:^|[\s\][|:])(?:error|err|warn|warning|fatal|panic|exception|traceback|failed|denied|critical|crit|emerg|alert)(?:[\s:\][|]|$)/i;

@@ -69,11 +69,25 @@ describe('서비스별 로그 읽기', () => {
     });
     expect(serviceLogReader.readContainerOutput).toHaveBeenCalledWith(
       'edge-nginx',
-      200,
+      1000,
       'stderr',
     );
     expect(result.logs).toEqual(
       Array.from({ length: 10 }, (_, index) => `line ${index + 20}`),
+    );
+  });
+
+  it('한쪽 출력만 볼 때 넓게 읽는 줄 수에는 위 한도가 있다', async () => {
+    serviceLogReader.readContainerOutput.mockResolvedValueOnce([]);
+    await useCase.execute({
+      sourceId: 'nginx:error',
+      lines: 5000,
+      canReadDocker: true,
+    });
+    expect(serviceLogReader.readContainerOutput).toHaveBeenCalledWith(
+      'edge-nginx',
+      50_000,
+      'stderr',
     );
   });
 
