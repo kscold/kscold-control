@@ -102,6 +102,10 @@ for (const width of [320, 390, 768, 1280]) {
       page,
     }) => {
       await preview(page);
+      await page.route(
+        '/api/logs/services',
+        readOnly({ services: [], problems: [] }),
+      );
       await page.route('/api/logs?*', readOnly({ logs: ['example'] }));
       await page.route(
         '/api/logs/docker/containers',
@@ -119,7 +123,7 @@ for (const width of [320, 390, 768, 1280]) {
         readOnly({ items: [] }),
       );
       await page.goto('/logs');
-      await page.getByLabel('로그 종류').selectOption('docker');
+      await page.getByRole('tab', { name: 'Docker 컨테이너' }).click();
       await checkFields(page, coarse);
       if (width < 1024)
         await page.getByRole('button', { name: '로그 조회 조건' }).click();
