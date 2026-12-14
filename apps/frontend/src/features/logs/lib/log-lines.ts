@@ -103,3 +103,13 @@ export function splitHighlights(line: string, term: string): HighlightPart[] {
     parts.push({ text: line.slice(cursor), match: false });
   return parts;
 }
+
+/** 다운로드 버튼 이름: 받을 줄이 화면에서 어떻게 걸러졌는지 알려 준다 */
+export function downloadLabelFor(
+  searchTerm: string,
+  level: LogLevelFilter,
+): string {
+  if (searchTerm.trim()) return '검색 결과 다운로드';
+  if (level !== 'all') return '거른 로그 다운로드';
+  return '로그 다운로드';
+}

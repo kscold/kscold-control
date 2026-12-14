@@ -1,5 +1,6 @@
 import {
   buildLogView,
+  downloadLabelFor,
   classifyLogLine,
   normalizeLogLine,
   splitHighlights,
@@ -101,5 +102,14 @@ describe('검색어 강조', () => {
     expect(splitHighlights('plain', '  ')).toEqual([
       { text: 'plain', match: false },
     ]);
+  });
+});
+
+describe('다운로드 버튼 이름', () => {
+  it('검색어가 있으면 검색 결과, 수준만 고르면 거른 로그라고 알려 준다', () => {
+    expect(downloadLabelFor('', 'all')).toBe('로그 다운로드');
+    expect(downloadLabelFor('  ', 'all')).toBe('로그 다운로드');
+    expect(downloadLabelFor('', 'error')).toBe('거른 로그 다운로드');
+    expect(downloadLabelFor('timeout', 'warn')).toBe('검색 결과 다운로드');
   });
 });

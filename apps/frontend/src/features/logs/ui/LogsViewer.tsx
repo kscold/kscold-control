@@ -52,12 +52,12 @@ export function LogsViewer() {
   } = logServices;
 
   return (
-    <div className="flex h-full min-w-0 flex-col gap-3 overflow-y-auto bg-gray-950 p-3 sm:p-5">
+    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto bg-gray-950 p-3 sm:gap-3 sm:p-5">
       <header className="flex shrink-0 flex-wrap items-end gap-x-3 gap-y-1">
         <h1 className="text-lg font-bold text-white sm:text-2xl">
           시스템 로그
         </h1>
-        <p className="mr-auto text-sm text-gray-400">
+        <p className="mr-auto hidden text-sm text-gray-400 sm:block">
           서비스를 고르고, 보고 싶은 로그를 눌러 보세요.
         </p>
       </header>

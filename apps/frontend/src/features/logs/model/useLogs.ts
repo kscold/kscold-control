@@ -468,8 +468,10 @@ export function useLogs({
       : plainLogs;
   }, [plainLogs, searchTerm]);
 
-  const downloadLogs = () => {
-    const lines = searchTerm ? filteredLogs : logs;
+  /** visible 을 주면 화면에서 거른 줄을 그대로 받는다 (검색·수준 고르기) */
+  const downloadLogs = (visible?: { lines: string[]; filtered: boolean }) => {
+    const lines = visible?.lines ?? (searchTerm ? filteredLogs : logs);
+    const filtered = visible?.filtered ?? Boolean(searchTerm);
     if (!lines.length || logError || rangeError || isLoading) return;
     const metadata = [
       `# exportedAt: ${new Date().toISOString()}`,
@@ -488,7 +490,7 @@ export function useLogs({
       logType === 'docker' ? `# until: ${dockerWindow.until ?? 'none'}` : null,
       logType === 'docker' ? `# filter: ${dockerFilter}` : null,
       logType === 'docker' ? `# streamStatus: ${streamStatus}` : null,
-      searchTerm ? '# filtered: true' : null,
+      filtered ? '# filtered: true' : null,
       `# totalLines: ${lines.length}`,
     ]
       .filter(Boolean)

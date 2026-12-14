@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { SelectField } from '@/shared/ui/FormControls';
-import { buildLogView } from '../lib/log-lines';
+import { buildLogView, downloadLabelFor } from '../lib/log-lines';
 import {
   SERVICE_LOG_LINE_COUNTS,
   useServiceLogs,
@@ -84,7 +84,7 @@ export function ServiceLogsPanel({
   const error = model.requestError ?? model.readError;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div
           role="group"
@@ -118,9 +118,7 @@ export function ServiceLogsPanel({
             )
           }
           downloadDisabled={!view.lines.length}
-          downloadLabel={filtered ? '거른 로그 내려받기' : '로그 내려받기'}
-          wrap={wrap}
-          onWrapChange={setWrap}
+          downloadLabel={downloadLabelFor(searchTerm, level)}
         >
           <SelectField
             aria-label="읽을 줄 수"
@@ -144,6 +142,8 @@ export function ServiceLogsPanel({
         onLevelChange={setLevel}
         errors={view.errors}
         warnings={view.warnings}
+        wrap={wrap}
+        onWrapChange={setWrap}
       />
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400">
         <span>{KIND_LABEL[source.kind]}</span>

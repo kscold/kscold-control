@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { SelectField } from '@/shared/ui/FormControls';
-import { buildLogView } from '../lib/log-lines';
+import { buildLogView, downloadLabelFor } from '../lib/log-lines';
 import { useDockerContainers } from '../model/useDockerContainers';
 import { useLogs } from '../model/useLogs';
 import type { LogLevelFilter, LogLineCount } from '../model/logs.types';
@@ -21,13 +21,14 @@ const LINE_COUNTS: LogLineCount[] = [
   10000,
   'all',
 ];
-const STREAM_LABEL = {
-  idle: '실시간',
-  connecting: '연결 중',
-  live: '실시간',
-  reconnecting: '재연결 중',
-  error: '연결 실패',
-} as const;
+/** 실시간을 켰을 때 연결 상태. 실패는 오류 문구로 따로 보인다 */
+const STREAM_STATUS: Partial<
+  Record<string, { text: string; className: string }>
+> = {
+  connecting: { text: '연결하는 중…', className: 'text-gray-300' },
+  live: { text: '실시간으로 받는 중', className: 'text-emerald-300' },
+  reconnecting: { text: '다시 연결하는 중…', className: 'text-amber-300' },
+};
 
 /** 아무 컨테이너나 골라 출력·보관 기록을 보는 화면 (Docker 권한이 있을 때만) */
 export function DockerLogsPanel() {
@@ -48,13 +49,17 @@ export function DockerLogsPanel() {
     [model.logs, model.searchTerm, level],
   );
   const busy = model.isLoading || containers.loadingContainers;
+  const filtered = Boolean(model.searchTerm.trim()) || level !== 'all';
+  const streamStatus = model.autoRefresh
+    ? STREAM_STATUS[model.streamStatus]
+    : undefined;
   const emptyMessage = !containers.selectedContainer
     ? containers.loadingContainers
       ? '컨테이너를 찾는 중…'
       : '볼 수 있는 컨테이너가 없습니다.'
     : '아직 쌓인 로그가 없습니다.';
-  const error =
-    model.rangeError ?? model.logError ?? containers.loadError ?? null;
+  // 기간 입력 오류는 조회 조건 옆에 이미 보이므로 여기서는 읽기 실패만 다룬다
+  const error = model.logError ?? containers.loadError ?? null;
 
   const reload = () => {
     if (!containers.selectedContainer || containers.loadError)
@@ -63,7 +68,7 @@ export function DockerLogsPanel() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="mr-auto flex min-w-0 flex-1 basis-64 gap-2">
           <SelectField
@@ -99,18 +104,20 @@ export function DockerLogsPanel() {
           live={model.autoRefresh}
           onLiveChange={model.setAutoRefresh}
           liveDisabled={!model.canUseLiveStream}
-          liveLabel={
-            STREAM_LABEL[model.autoRefresh ? model.streamStatus : 'idle']
+          onDownload={() =>
+            model.downloadLogs(
+              filtered
+                ? {
+                    lines: view.lines.map((line) => line.text),
+                    filtered: true,
+                  }
+                : undefined,
+            )
           }
-          onDownload={model.downloadLogs}
           downloadDisabled={
-            !model.filteredLogs.length || Boolean(model.logError) || busy
+            !view.lines.length || Boolean(model.logError) || busy
           }
-          downloadLabel={
-            model.searchTerm ? '검색 결과 내려받기' : '로그 내려받기'
-          }
-          wrap={wrap}
-          onWrapChange={setWrap}
+          downloadLabel={downloadLabelFor(model.searchTerm, level)}
         >
           <SelectField
             aria-label="읽을 줄 수"
@@ -140,14 +147,19 @@ export function DockerLogsPanel() {
         onLevelChange={setLevel}
         errors={view.errors}
         warnings={view.warnings}
+        wrap={wrap}
+        onWrapChange={setWrap}
       />
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-400">
         <span>{model.isArchiveMode ? '보관된 기록' : '컨테이너 출력'}</span>
         <span className="tabular-nums">
-          {model.searchTerm || level !== 'all'
+          {filtered
             ? `${view.lines.length.toLocaleString()} / ${model.logs.length.toLocaleString()}줄`
             : `${model.logs.length.toLocaleString()}줄`}
         </span>
+        {streamStatus && (
+          <span className={streamStatus.className}>{streamStatus.text}</span>
+        )}
         {model.streamError && (
           <span role="alert" className="text-amber-300">
             {model.streamError}
