@@ -39,6 +39,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: 설치 도구 실행 확인
+        working-directory: apps/desktop
+        run: node scripts/build-installer.mjs --version
+
       - name: Build backend and frontend
         run: pnpm --filter @kscold-control/backend --filter @kscold-control/frontend build
 
@@ -49,10 +53,7 @@ jobs:
         working-directory: apps/desktop
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: |
-          pnpm build
-          pnpm bundle:control
-          npx electron-builder --config electron-builder.yml ${{ matrix.target }} --publish never
+        run: pnpm run dist ${{ matrix.target }} --publish never
 
       - uses: actions/upload-artifact@v4
         with:

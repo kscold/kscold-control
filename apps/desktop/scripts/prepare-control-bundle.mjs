@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rebuild } from '@electron/rebuild';
 import { checkReleaseVersion } from '../../../scripts/lib/release-version.mjs';
 
 const desktopRoot = path.resolve(
@@ -27,16 +28,9 @@ function need(relative) {
   return target;
 }
 
-function run(command, args, cwd = repoRoot) {
-  console.log(`$ ${command} ${args.join(' ')}`);
-  execFileSync(command, args, {
-    cwd,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
-}
-
 // 이전 실행본을 지우기 전에 설치에 필요한 빌드와 버전부터 확인한다.
+const pnpm = process.env.npm_execpath;
+if (!pnpm) throw new Error('pnpm bundle:control 로 실행해 주세요.');
 checkReleaseVersion(repoRoot);
 need('apps/backend/dist/main.js');
 need('apps/frontend/dist/index.html');
@@ -48,14 +42,19 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 설치별 설정이 섞이지 않도록 백엔드 package.json의 files 목록만 배포한다.
-run('pnpm', [
-  '--filter',
-  '@kscold-control/backend',
-  'deploy',
-  '--prod',
-  '--legacy',
-  backendOut,
-]);
+execFileSync(
+  process.execPath,
+  [
+    pnpm,
+    '--filter',
+    '@kscold-control/backend',
+    'deploy',
+    '--prod',
+    '--legacy',
+    backendOut,
+  ],
+  { cwd: repoRoot, stdio: 'inherit' },
+);
 if (
   !existsSync(path.join(backendOut, 'dist', 'main.js')) ||
   !existsSync(path.join(backendOut, 'migrations')) ||
@@ -83,18 +82,11 @@ cpSync(
 );
 
 // 4) 네이티브 모듈(node-pty·bcrypt)을 Electron 의 Node 에 맞게 다시 빌드한다.
-run(
-  'npx',
-  [
-    '@electron/rebuild',
-    '--version',
-    electronVersion.replace(/^[^\d]*/, ''),
-    '--module-dir',
-    backendOut,
-    '--only',
-    'node-pty,bcrypt',
-  ],
-  desktopRoot,
-);
+await rebuild({
+  buildPath: backendOut,
+  electronVersion,
+  onlyModules: ['node-pty', 'bcrypt'],
+  headerURL: process.env.ELECTRON_REBUILD_DIST_URL,
+});
 
 console.log(`Control 실행본을 만들었습니다: ${out}`);

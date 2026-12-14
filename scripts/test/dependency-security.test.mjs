@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import {
   mkdtemp,
@@ -33,6 +34,22 @@ const desktopRequire = createRequire(
 );
 const builder = createRequire(desktopRequire.resolve('electron-builder'));
 const packager = createRequire(builder.resolve('app-builder-lib'));
+
+test('임시 폴더에서도 전역 도구 없이 고정한 설치 빌더를 실행함', async (t) => {
+  const version = execFileSync(
+    process.execPath,
+    [desktopRequire.resolve('./scripts/build-installer.mjs'), '--version'],
+    {
+      cwd: await workspace(t),
+      env: { ...process.env, PATH: '' },
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(
+    version.trim(),
+    desktopRequire('./package.json').devDependencies['electron-builder'],
+  );
+});
 
 async function workspace(t) {
   const dir = await mkdtemp(join(tmpdir(), 'control-packaging-'));
