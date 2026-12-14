@@ -59,10 +59,13 @@ for (const motion of ['no-preference', 'reduce'] as const) {
       }
     }
     const email = page.getByLabel('이메일', { exact: true });
+    const logo = page.getByRole('img', { name: 'kscold-control' });
+    await expect(logo).toHaveCount(0);
     await email.fill('demo@example.com');
     const register = page.getByRole('button', { name: '회원가입 요청' });
     await register.click();
     await expect(register).toHaveAttribute('aria-pressed', 'true');
+    await expect(logo).toBeVisible();
     await expect(email).toHaveValue('demo@example.com');
     await expect(
       page.getByLabel('비밀번호 확인', { exact: true }),

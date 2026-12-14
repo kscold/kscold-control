@@ -98,7 +98,7 @@ export function LoginForm() {
   }
 
   return (
-    <AuthCard>
+    <AuthCard brandInHeading={mode === 'login'}>
       <h1 className="text-center text-2xl font-bold">
         {mode === 'login' ? 'kscold-control' : '개발자 접근 요청'}
       </h1>

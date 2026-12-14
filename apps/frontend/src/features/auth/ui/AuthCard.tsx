@@ -1,11 +1,22 @@
 import type { ReactNode } from 'react';
 import { ControlMark } from '@/shared/ui/ControlMark';
 
-export function AuthCard({ children }: { children: ReactNode }) {
+export function AuthCard({
+  children,
+  brandInHeading = false,
+}: {
+  children: ReactNode;
+  brandInHeading?: boolean;
+}) {
   return (
     <div className="auth-shell">
       <div className="auth-panel">
-        <div className="mx-auto mb-5 size-14">
+        <div
+          className="mx-auto mb-5 size-14"
+          role="img"
+          aria-label="kscold-control"
+          aria-hidden={brandInHeading}
+        >
           <ControlMark size={56} intro />
         </div>
         {children}
