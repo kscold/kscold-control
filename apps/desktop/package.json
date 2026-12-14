@@ -1,6 +1,6 @@
 {
   "name": "@kscold-control/desktop",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "description": "kscold-control 을 한 번에 설치하고 백그라운드에서 실행하는 데스크톱 앱",
   "homepage": "https://github.com/kscold/kscold-control",
@@ -16,7 +16,7 @@
     "start": "pnpm build && electron .",
     "test": "vitest run",
     "bundle:control": "node scripts/prepare-control-bundle.mjs",
-    "dist": "pnpm build && pnpm bundle:control && electron-builder --config electron-builder.yml"
+    "dist": "pnpm build && pnpm bundle:control && node scripts/build-installer.mjs --config electron-builder.yml"
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",
