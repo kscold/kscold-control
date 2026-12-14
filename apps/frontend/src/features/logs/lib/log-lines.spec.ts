@@ -61,6 +61,17 @@ describe('로그 수준 고르기', () => {
     expect(classifyLogLine(line(503))).toBe('error');
   });
 
+  it('공통 요청 기록 JSON 은 응답 코드로 고른다', () => {
+    const line = (status: number, path = '/api/posts') =>
+      `{"ts":"2026-12-14T08:00:00.000Z","level":"info","event":"http_request","path":"${path}","status":${status},"ip":"203.0.113.7"}`;
+    expect(classifyLogLine(line(200, '/api/error-reports'))).toBe('info');
+    expect(classifyLogLine(line(404))).toBe('warn');
+    expect(classifyLogLine(line(500))).toBe('error');
+    const wrapped =
+      '2026-12-14T06:49:57: {"level":"info","message":"{\\"event\\":\\"http_request\\",\\"statusCode\\":404,\\"durationMs\\":5}"}';
+    expect(classifyLogLine(wrapped)).toBe('warn');
+  });
+
   it('줄 앞쪽에 없는 단어로는 색을 바꾸지 않는다', () => {
     expect(classifyLogLine(`info ${'x'.repeat(200)} error`)).toBe('info');
   });
