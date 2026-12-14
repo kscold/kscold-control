@@ -1,9 +1,12 @@
-import { controlDataPath } from '../utils/control-data-dir.util';
 import * as winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import { join } from 'path';
+import {
+  CONTROL_LOG_DIR,
+  HTTP_REQUEST_LOG_DIR,
+  HTTP_REQUEST_LOG_LINK,
+} from './log-paths';
 
-const logDir = controlDataPath('logs') ?? join(__dirname, '../../../logs');
+const logDir = CONTROL_LOG_DIR;
 
 // 로그 포맷 정의
 const logFormat = winston.format.combine(
@@ -41,19 +44,25 @@ const errorRotateTransport = new DailyRotateFile({
   format: logFormat,
 });
 
-// HTTP 요청 로그
-const httpRotateTransport = new DailyRotateFile({
+// HTTP 요청 기록: 요청마다 JSON 한 줄. 앱 로그와 섞이지 않게 로거를 따로 둔다.
+const httpRequestTransport = new DailyRotateFile({
   level: 'http',
-  dirname: join(logDir, 'http'),
+  dirname: HTTP_REQUEST_LOG_DIR,
   filename: '%DATE%-http.log',
   datePattern: 'YYYY-MM-DD',
   zippedArchive: true,
   maxSize: '20m',
   maxFiles: '30d',
-  format: winston.format.combine(
-    winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    winston.format.json(),
-  ),
+  // 시스템 로그 화면이 날짜가 바뀌어도 같은 경로로 지금 파일을 읽게 한다
+  createSymlink: true,
+  symlinkName: HTTP_REQUEST_LOG_LINK,
+  format: winston.format.printf(({ message }) => String(message)),
+});
+
+export const httpRequestLogger = winston.createLogger({
+  level: 'http',
+  levels: winston.config.npm.levels,
+  transports: [httpRequestTransport],
 });
 
 export const winstonLogger = winston.createLogger({
@@ -61,7 +70,6 @@ export const winstonLogger = winston.createLogger({
   transports: [
     dailyRotateTransport,
     errorRotateTransport,
-    httpRotateTransport,
     // 개발 환경에서 콘솔 출력
     ...(process.env.NODE_ENV !== 'production'
       ? [

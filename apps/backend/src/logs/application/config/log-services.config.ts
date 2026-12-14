@@ -29,6 +29,7 @@ export const CONTROL_LOG_SERVICE: LogServiceDefinition = {
   sources: [
     { id: 'control:out', label: '실행 기록', kind: 'control-out' },
     { id: 'control:err', label: '오류 기록', kind: 'control-err' },
+    { id: 'control:http', label: '요청 기록', kind: 'control-http' },
   ],
 };
 

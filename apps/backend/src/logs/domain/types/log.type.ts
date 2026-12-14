@@ -55,7 +55,12 @@ export interface SystemInfo {
 
 /** 서비스별 로그 화면에서 한 로그를 어디서 읽는지 */
 export type LogSourceKind =
-  'control-out' | 'control-err' | 'docker' | 'container-file' | 'host-file';
+  | 'control-out'
+  | 'control-err'
+  | 'control-http'
+  | 'docker'
+  | 'container-file'
+  | 'host-file';
 
 export interface LogSourceDefinition {
   /** `<서비스 id>:<로그 id>`. 화면은 이 값으로만 요청하고 컨테이너·경로는 서버에만 둔다 */

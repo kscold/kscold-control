@@ -73,7 +73,7 @@ export function configuredProxyTrust(): ProxyTrust {
 }
 
 /** IPv6 에 담긴 IPv4(::ffff:203.0.113.5)는 IPv4 로 펴서 같은 주소가 한 표기로 남게 한다. */
-function normalizeIp(value: string | undefined): string | null {
+export function normalizeIp(value: string | undefined): string | null {
   const trimmed = value?.trim();
   if (!trimmed || trimmed.length > MAX_IP_INPUT_LENGTH) return null;
   const withoutZone = trimmed.split('%')[0];

@@ -1,4 +1,5 @@
 import { controlDataPath } from '../../../common/utils/control-data-dir.util';
+import { HTTP_REQUEST_LOG_PATH } from '../../../common/logger/log-paths';
 import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import { join } from 'path';
@@ -39,6 +40,8 @@ export class FileLogReaderRepository implements ILogReader {
         return this.findBackendLog('out.log');
       case 'pm2':
         return this.findBackendLog('error.log');
+      case 'http-request':
+        return HTTP_REQUEST_LOG_PATH;
       case 'nginx-access':
         return this.findNginxLog('access.log');
       case 'nginx-error':

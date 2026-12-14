@@ -139,6 +139,8 @@ export class GetServiceLogsUseCase {
         return this.fileLogReader.readLogs(lines, 'backend');
       case 'control-err':
         return this.fileLogReader.readLogs(lines, 'pm2');
+      case 'control-http':
+        return this.fileLogReader.readLogs(lines, 'http-request');
       case 'docker': {
         const narrowed = Boolean(source.stream || source.filter);
         const tail = narrowed
