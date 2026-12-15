@@ -2,9 +2,9 @@ FROM node:26.15.0-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@10.29.3 --activate
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN npm install -g --ignore-scripts --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
+COPY vendor/deepmerge-safe vendor/deepmerge-safe
 COPY apps/backend/package.json apps/backend/package.json
 COPY apps/frontend/package.json apps/frontend/package.json
 
