@@ -1,4 +1,4 @@
-FROM node:22-alpine AS builder
+FROM node:26.15.0-alpine AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN pnpm install --frozen-lockfile --filter @kscold-control/backend...
 COPY apps/backend apps/backend
 RUN pnpm --filter @kscold-control/backend build
 
-FROM node:22-alpine
+FROM node:26.15.0-alpine
 
 RUN apk add --no-cache docker-cli
 
