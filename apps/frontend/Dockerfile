@@ -1,4 +1,4 @@
-FROM node:22-alpine AS builder
+FROM node:26.15.0-alpine AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN pnpm install --frozen-lockfile --filter @kscold-control/frontend...
 COPY apps/frontend apps/frontend
 RUN pnpm --filter @kscold-control/frontend build
 
-FROM nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598
+FROM nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
 
 COPY --from=builder /app/apps/frontend/dist /usr/share/nginx/html
 COPY apps/frontend/nginx.conf /etc/nginx/conf.d/default.conf

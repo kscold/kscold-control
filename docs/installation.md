@@ -2,7 +2,7 @@
 
 설치 파일로 시작한다면 [설치 마법사 안내](../README.md#one-click-install-macos--windows--linux)를 참고하세요. 아래는 새 소스 설치 기준입니다. 기존 설치의 환경 파일이나 암호화 키를 덮어쓰지 마세요.
 
-1. Node.js 22 이상, 루트 `package.json`에 지정된 pnpm, PostgreSQL을 준비하세요. Docker 관리 기능과 설치 마법사는 실행 중인 Docker가 필요합니다.
+1. Node.js 26.15.0 이상 26.x LTS, 루트 `package.json`에 지정된 pnpm, PostgreSQL을 준비하세요. Docker 관리 기능과 설치 마법사는 실행 중인 Docker가 필요합니다.
 2. 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행하세요. 새 설치에만 `.env.example`을 `.env`로 복사합니다.
 3. 전용 데이터베이스를 만들고 `DATABASE_URL`에 PostgreSQL 연결 주소를 넣으세요. `FRONTEND_URL`도 접속할 주소에 맞춥니다.
 4. 새 설치에서는 비공개 터미널에서 `pnpm setup:check --secrets`로 값을 생성해 `JWT_SECRET`, `CONTROL_MFA_ENCRYPTION_KEY`, `KEY_MANAGEMENT_ENCRYPTION_KEY`를 채우세요. 비밀값은 저장소, 채팅, 로그에 남기지 않습니다. 기존 키를 바꾸면 저장된 인증 정보와 운영 키를 읽지 못할 수 있습니다.

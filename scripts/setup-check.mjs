@@ -27,8 +27,8 @@ const results = [];
 const check = (ok, label, fix) => results.push({ ok, label, fix });
 
 // 1. Node·pnpm
-const nodeMajor = Number(process.versions.node.split('.')[0]);
-check(nodeMajor >= 22, `Node ${process.versions.node}`, 'Node 22 이상을 설치하세요 (nvm install 24).');
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+check(nodeMajor === 26 && nodeMinor >= 15, `Node ${process.versions.node}`, 'Node 26 LTS를 설치하세요 (nvm install).');
 let pnpmVersion = null;
 try {
   pnpmVersion = execFileSync('pnpm', ['--version'], { encoding: 'utf8' }).trim();
