@@ -22,6 +22,7 @@ import { KeyManagementModule } from './key-management/key-management.module';
 import { ReleaseModule } from './release/release.module';
 import { BackupModule } from './backup/backup.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { CiQueueModule } from './ci-queue/ci-queue.module';
 
 // 도메인 엔티티 (클린 아키텍처)
 import { User } from './rbac/domain/entities/user.entity';
@@ -125,6 +126,7 @@ import { frontendServingOptions } from './common/utils/frontend-serving.util';
     ReleaseModule,
     BackupModule,
     MaintenanceModule,
+    CiQueueModule,
   ],
   providers: [
     {

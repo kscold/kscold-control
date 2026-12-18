@@ -35,6 +35,7 @@ docs/*
 !docs/remote-desktop.md
 !docs/attack-map.md
 !docs/installation.md
+!docs/ci-cd-queue.md
 CLAUDE.md
 
 # Serena MCP 메타데이터

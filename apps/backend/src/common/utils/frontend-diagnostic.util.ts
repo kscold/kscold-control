@@ -20,6 +20,7 @@ const routes = [
   '/repository',
   '/backups',
   '/maintenance',
+  '/ci-queue',
   '/audit',
   '/security',
 ];
