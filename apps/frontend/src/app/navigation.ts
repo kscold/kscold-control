@@ -9,6 +9,7 @@ import {
   HardDrive,
   History,
   KeyRound,
+  ListOrdered,
   LayoutDashboard,
   Network,
   Shield,
@@ -117,6 +118,13 @@ const NAV_ITEMS = [
     label: '저장공간',
     tab: '저장공간',
     icon: HardDrive,
+    permission: PERMISSIONS.SYSTEM_READ,
+  },
+  {
+    to: '/ci-queue',
+    label: 'CI/CD 대기열',
+    tab: '대기열',
+    icon: ListOrdered,
     permission: PERMISSIONS.SYSTEM_READ,
   },
   {

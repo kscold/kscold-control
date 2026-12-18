@@ -32,6 +32,7 @@ const ROUTES = [
   '/repository',
   '/backups',
   '/maintenance',
+  '/ci-queue',
   '/audit',
   '/security',
   '/account',

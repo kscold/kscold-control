@@ -70,6 +70,11 @@ const MaintenancePage = lazy(() =>
     default: module.MaintenancePage,
   })),
 );
+const CiQueuePage = lazy(() =>
+  import('@/pages/ci-queue').then((module) => ({
+    default: module.CiQueuePage,
+  })),
+);
 const KeyManagementPage = lazy(() =>
   import('@/pages/key-management').then((module) => ({
     default: module.KeyManagementPage,
@@ -287,6 +292,10 @@ export default function App() {
           <Route
             path="maintenance"
             element={page(PERMISSIONS.SYSTEM_READ, <MaintenancePage />)}
+          />
+          <Route
+            path="ci-queue"
+            element={page(PERMISSIONS.SYSTEM_READ, <CiQueuePage />)}
           />
           <Route
             path="audit"

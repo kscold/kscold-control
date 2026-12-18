@@ -26,6 +26,7 @@ const routes = new Set([
   '/repository',
   '/backups',
   '/maintenance',
+  '/ci-queue',
   '/audit',
   '/security',
 ]);
