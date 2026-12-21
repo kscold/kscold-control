@@ -5,22 +5,24 @@ import {
   summarizeDockerDiskUsage,
 } from '@/common/utils/docker-disk-usage.util';
 
-const MB = 1024 ** 2;
-const GB = 1024 ** 3;
+// Docker CLI 크기 문자열은 1000 단위다.
+const MB = 1000 ** 2;
+const GB = 1000 ** 3;
 
 describe('docker-disk-usage.util', () => {
-  it('사이즈 문자열을 바이트로 변환한다', () => {
-    expect(parseDockerSizeToBytes('43.22GB')).toBeCloseTo(46407121633, -2);
-    expect(parseDockerSizeToBytes('418.8MB')).toBeCloseTo(439143629, -2);
+  it('Docker 크기 문자열은 1000 단위로, i 가 붙은 단위만 1024 단위로 읽는다', () => {
+    // 실제 볼륨: 8615221464 바이트를 Docker 는 "8.615GB" 로 쓴다.
+    expect(parseDockerSizeToBytes('8.615GB')).toBe(8_615_000_000);
+    expect(parseDockerSizeToBytes('418.8MB')).toBe(418_800_000);
+    expect(parseDockerSizeToBytes('12.3kB')).toBe(12_300);
+    expect(parseDockerSizeToBytes('1.5GiB')).toBe(1.5 * 1024 ** 3);
+    expect(parseDockerSizeToBytes('512MiB')).toBe(512 * 1024 ** 2);
     expect(parseDockerSizeToBytes('0B')).toBe(0);
     expect(parseDockerSizeToBytes('N/A')).toBe(0);
   });
 
   it('괄호가 붙은 값에서 앞의 용량만 추출한다', () => {
-    expect(parseDockerReclaimableToBytes('37.82GB (87%)')).toBeCloseTo(
-      40608915784,
-      -2,
-    );
+    expect(parseDockerReclaimableToBytes('37.82GB (87%)')).toBe(37_820_000_000);
     expect(parseDockerReclaimableToBytes('120MB (virtual 1GB)')).toBe(120 * MB);
     expect(parseDockerReclaimableToBytes('0B (0%)')).toBe(0);
   });
@@ -117,6 +119,7 @@ describe('docker-disk-usage.util', () => {
         { ID: 'c1', State: 'running', Size: '7GB' },
         { ID: 'c2', State: 'paused', Size: '1GB' },
         { ID: 'c3', State: 'exited', Size: '120MB (virtual 1GB)' },
+        { ID: 'c4', State: 'created', Size: '0B' },
       ],
       Volumes: [
         { Name: 'data', Links: '1', Size: '2GB' },
@@ -134,7 +137,7 @@ describe('docker-disk-usage.util', () => {
       size: 8 * GB + 120 * MB,
       reclaimable: 120 * MB,
       active: 2,
-      totalCount: 3,
+      totalCount: 4,
     });
     expect(usage.volumes).toEqual({
       size: 2 * GB + 700 * MB,

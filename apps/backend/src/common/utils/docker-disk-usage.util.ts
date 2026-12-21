@@ -10,13 +10,18 @@ const EMPTY_METRIC: DockerStorageMetric = {
   totalCount: 0,
 };
 
+/**
+ * Docker CLI 는 크기를 1000 단위(kB·MB·GB)로 쓴다(예: 8615221464 바이트 → "8.615GB").
+ * KiB·MiB·GiB 처럼 i 가 붙은 값만 1024 단위다. 둘을 섞으면 GB 값이 7% 넘게 부풀어
+ * 실제 디스크(df·statfs) 바이트와 비교가 어긋난다.
+ */
 const SIZE_UNITS: Record<string, number> = {
   B: 1,
-  KB: 1024,
-  MB: 1024 ** 2,
-  GB: 1024 ** 3,
-  TB: 1024 ** 4,
-  PB: 1024 ** 5,
+  KB: 1000,
+  MB: 1000 ** 2,
+  GB: 1000 ** 3,
+  TB: 1000 ** 4,
+  PB: 1000 ** 5,
   KIB: 1024,
   MIB: 1024 ** 2,
   GIB: 1024 ** 3,
@@ -26,6 +31,11 @@ const SIZE_UNITS: Record<string, number> = {
 
 /** 컨테이너가 이 상태이면 Docker 도 "사용 중"으로 센다 */
 const ACTIVE_CONTAINER_STATES = new Set(['running', 'paused', 'restarting']);
+
+/** 실행·일시정지·재시작 중이 아니면 꺼진 컨테이너로 본다(Docker 의 회수 가능 기준과 같다) */
+export function isActiveContainerState(state: string | undefined): boolean {
+  return ACTIVE_CONTAINER_STATES.has(state ?? '');
+}
 
 /** `docker system df -v --format '{{json .}}'` 출력 중 쓰는 필드 */
 export interface DockerSystemDfJson {
@@ -172,7 +182,7 @@ export function summarizeDockerDiskUsage(
   };
 
   const stopped = containers.filter(
-    (container) => !ACTIVE_CONTAINER_STATES.has(container.State ?? ''),
+    (container) => !isActiveContainerState(container.State),
   );
   usage.containers = {
     size: sum(containers, (container) => bytes(container.Size)),

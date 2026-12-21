@@ -12,6 +12,7 @@ import type {
   DockerCleanupResult,
 } from '../../domain/types/docker-cleanup.type';
 import {
+  isActiveContainerState,
   parseDockerReclaimableToBytes,
   parseDockerSizeToBytes,
   parseDockerSystemDfJson,
@@ -351,8 +352,9 @@ export class DockerCleanupService {
         reclaimable: sizeOf(image.UniqueSize ?? image.Size),
       }));
 
+    // 대시보드의 회수 가능과 같은 기준: 만들어만 두었거나(created) 죽은(dead) 컨테이너도 꺼진 것으로 본다.
     const containers = (detail.Containers ?? [])
-      .filter((container) => container.State === 'exited')
+      .filter((container) => !isActiveContainerState(container.State))
       .map((container) => ({
         id: shortId(container.ID),
         label: container.Names ?? shortId(container.ID),

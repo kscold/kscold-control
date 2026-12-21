@@ -62,7 +62,7 @@ describe('DockerCleanupCategoryCard', () => {
     const onExecute = vi.fn();
     render(
       <DockerCleanupCategoryCard
-        title="종료된 컨테이너"
+        title="꺼진 컨테이너"
         description="설명"
         actionKey="containers"
         selectable
