@@ -58,7 +58,8 @@ export function DockerCleanupSummaryCard({
             <span>운영 기준</span>
           </div>
           <p className="mt-2 text-sm leading-6 text-gray-300">
-            볼륨과 운영 파일은 건드리지 않고, Docker 엔진 리소스만 정리합니다.
+            이름 있는 볼륨과 운영 파일은 건드리지 않고, Docker 엔진 리소스만
+            정리합니다.
           </p>
         </div>
       </div>

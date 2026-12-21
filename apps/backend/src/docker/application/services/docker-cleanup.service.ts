@@ -12,8 +12,10 @@ import type {
   DockerCleanupResult,
 } from '../../domain/types/docker-cleanup.type';
 import {
+  parseDockerReclaimableToBytes,
   parseDockerSizeToBytes,
-  parseDockerSystemDfOutput,
+  parseDockerSystemDfJson,
+  type DockerSystemDfJson,
 } from '../../../common/utils/docker-disk-usage.util';
 import {
   DOCKER_CLIENT,
@@ -43,6 +45,31 @@ interface ParsedDfSections {
   buildCache: DockerCleanupCandidateItem[];
 }
 
+const EMPTY_SECTIONS: ParsedDfSections = {
+  images: [],
+  containers: [],
+  volumes: [],
+  buildCache: [],
+};
+
+/** 이름 없이 만들어진 볼륨에 엔진이 붙이는 표시 */
+const ANONYMOUS_VOLUME_LABEL = /(?:^|,)com\.docker\.volume\.anonymous(?:=|,|$)/;
+
+function normalizeImageId(id: string | undefined): string {
+  return (id ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^sha256:/, '');
+}
+
+function shortId(id: string | undefined): string {
+  return normalizeImageId(id).slice(0, 12);
+}
+
+function sizeOf(value: string | undefined): number {
+  return parseDockerReclaimableToBytes(value ?? '0B');
+}
+
 @Injectable()
 export class DockerCleanupService {
   private readonly logger = new Logger(DockerCleanupService.name);
@@ -57,17 +84,17 @@ export class DockerCleanupService {
   ) {}
 
   async getCandidates(): Promise<DockerCleanupCandidates> {
-    const [dockerDfOutput, detailedDfOutput, orphanCandidates, artifactFiles] =
+    const [detailOutput, danglingOutput, orphanCandidates, artifactFiles] =
       await Promise.all([
-        this.collectSafely(
-          'Docker 요약 사용량',
-          () => this.dockerCleanupGateway.getUsageSummary(),
-          '',
-        ),
         this.collectSafely(
           'Docker 상세 사용량',
           () => this.dockerCleanupGateway.getDetailedUsage(),
           '',
+        ),
+        this.collectSafely(
+          'Dangling 이미지 목록',
+          () => this.dockerCleanupGateway.listDanglingImageIds(),
+          null as string | null,
         ),
         this.collectSafely(
           'Compose orphan 후보',
@@ -82,30 +109,24 @@ export class DockerCleanupService {
       ]);
 
     const warnings = [
-      dockerDfOutput.warning,
-      detailedDfOutput.warning,
+      detailOutput.warning,
+      danglingOutput.warning,
       orphanCandidates.warning,
       artifactFiles.warning,
     ].filter((warning): warning is string => Boolean(warning));
 
-    const usage = parseDockerSystemDfOutput(dockerDfOutput.value);
-    const sections = this.parseDetailedDfOutput(detailedDfOutput.value);
+    const detail = parseDockerSystemDfJson(detailOutput.value);
+    if (!detail && !detailOutput.warning) {
+      warnings.push('Docker 상세 사용량을 읽지 못해서 일부 정보만 표시합니다.');
+    }
+    const sections = detail
+      ? this.toSections(detail, danglingOutput.value)
+      : EMPTY_SECTIONS;
 
-    const images = this.toCategory(
-      sections.images.filter((item) => item.label === '<none>:<none>'),
-    );
-    const containers = this.toCategory(
-      sections.containers.filter((item) =>
-        item.state?.toLowerCase().startsWith('exited'),
-      ),
-    );
-    const volumes = this.toCategory(
-      sections.volumes.filter((item) => item.detail === '0 links'),
-    );
-    const buildCache = this.toCategory(
-      sections.buildCache,
-      usage.buildCache.reclaimable,
-    );
+    const images = this.toCategory(sections.images);
+    const containers = this.toCategory(sections.containers);
+    const volumes = this.toCategory(sections.volumes);
+    const buildCache = this.toCategory(sections.buildCache);
     const composeOrphans = this.toCategory(orphanCandidates.value, 0);
     const artifacts = this.toCategory(
       artifactFiles.value.map((item) => ({ ...item, readOnly: true })),
@@ -184,13 +205,29 @@ export class DockerCleanupService {
   async pruneDanglingVolumes(
     dryRun: boolean = true,
   ): Promise<DockerCleanupResult> {
-    const candidates = (await this.getCandidates()).volumes.items;
+    const category = (await this.getCandidates()).volumes;
     if (dryRun) {
-      return this.createDryRunResult(candidates);
+      return this.createDryRunResult(category.items);
+    }
+    if (category.items.length === 0) {
+      return {
+        success: true,
+        dryRun: false,
+        reclaimedBytes: 0,
+        removedCount: 0,
+        items: [],
+      };
     }
 
-    const output = await this.dockerCleanupGateway.pruneDanglingVolumes();
-    return this.createExecResult(candidates, output);
+    // 지금 다시 잰 후보(연결 없는 익명 볼륨)만 이름으로 지운다. 이름 있는 볼륨은 건드리지 않는다.
+    const output = await this.dockerCleanupGateway.removeVolumes(
+      category.items.map((item) => item.id),
+    );
+    return this.createExecResult(
+      category.items,
+      output,
+      category.reclaimableBytes,
+    );
   }
 
   async pruneBuildCache(dryRun: boolean = true): Promise<DockerCleanupResult> {
@@ -280,103 +317,77 @@ export class DockerCleanupService {
     return parseDockerSizeToBytes(match[1]);
   }
 
-  private parseDetailedDfOutput(stdout: string): ParsedDfSections {
-    const sections: ParsedDfSections = {
-      images: [],
-      containers: [],
-      volumes: [],
-      buildCache: [],
-    };
+  /**
+   * 상세 사용량에서 정리 버튼이 실제로 지우는 것만 후보로 고른다.
+   * 미리 보기 숫자와 실제 정리 결과가 어긋나지 않게 각 명령의 기준을 그대로 따른다.
+   */
+  private toSections(
+    detail: DockerSystemDfJson,
+    danglingOutput: string | null,
+  ): ParsedDfSections {
+    const danglingIds =
+      danglingOutput === null
+        ? null
+        : new Set(
+            danglingOutput
+              .split('\n')
+              .map(normalizeImageId)
+              .filter((id) => /^[0-9a-f]{12,64}$/.test(id)),
+          );
 
-    let currentSection: keyof ParsedDfSections | null = null;
+    // image prune 은 태그 없는(dangling) 이미지 중 컨테이너가 쓰지 않는 것만 지운다.
+    // 다이제스트로 고정해 받은 이미지는 목록에 <none> 으로 보여도 dangling 이 아니라 지우지 않는다.
+    const images = (detail.Images ?? [])
+      .filter(
+        (image) =>
+          danglingIds?.has(normalizeImageId(image.ID)) &&
+          image.Containers === '0',
+      )
+      .map((image) => ({
+        id: shortId(image.ID),
+        label: `${image.Repository ?? '<none>'}:${image.Tag ?? '<none>'}`,
+        detail: `${image.UniqueSize ?? image.Size ?? '0B'} unique · ${image.Containers} containers`,
+        size: sizeOf(image.Size),
+        reclaimable: sizeOf(image.UniqueSize ?? image.Size),
+      }));
 
-    for (const rawLine of stdout.split('\n')) {
-      const line = rawLine.trimEnd();
-      const normalized = line.trim();
+    const containers = (detail.Containers ?? [])
+      .filter((container) => container.State === 'exited')
+      .map((container) => ({
+        id: shortId(container.ID),
+        label: container.Names ?? shortId(container.ID),
+        detail: `${container.Image ?? ''} · ${container.LocalVolumes ?? '0'} volumes`,
+        size: sizeOf(container.Size),
+        state: container.Status ?? container.State,
+      }));
 
-      if (!normalized) {
-        continue;
-      }
+    // volume prune 기준과 같게, 이름 없이 만들어졌고 어떤 컨테이너와도 연결되지 않은 볼륨만 고른다.
+    const volumes = (detail.Volumes ?? [])
+      .filter(
+        (volume) =>
+          volume.Links === '0' &&
+          ANONYMOUS_VOLUME_LABEL.test(volume.Labels ?? ''),
+      )
+      .map((volume) => ({
+        id: volume.Name ?? '',
+        label: volume.Name ?? '',
+        detail: '0 links',
+        size: sizeOf(volume.Size),
+        reclaimable: sizeOf(volume.Size),
+      }));
 
-      if (normalized === 'Images space usage:') {
-        currentSection = 'images';
-        continue;
-      }
+    // 다른 빌더와 함께 쓰는 캐시는 지워도 공간이 돌아오지 않아 회수 가능에서 뺀다.
+    const buildCache = (detail.BuildCache ?? [])
+      .filter((entry) => entry.InUse !== 'true')
+      .map((entry) => ({
+        id: entry.ID ?? '',
+        label: entry.ID ?? '',
+        detail: `${entry.CacheType ?? ''} · ${entry.LastUsedSince ?? ''} · usage ${entry.UsageCount ?? '0'}`,
+        size: sizeOf(entry.Size),
+        reclaimable: entry.Shared === 'true' ? 0 : sizeOf(entry.Size),
+      }));
 
-      if (normalized === 'Containers space usage:') {
-        currentSection = 'containers';
-        continue;
-      }
-
-      if (normalized === 'Local Volumes space usage:') {
-        currentSection = 'volumes';
-        continue;
-      }
-
-      if (normalized.startsWith('Build cache usage:')) {
-        currentSection = 'buildCache';
-        continue;
-      }
-
-      if (
-        normalized.startsWith('REPOSITORY') ||
-        normalized.startsWith('CONTAINER ID') ||
-        normalized.startsWith('VOLUME NAME') ||
-        normalized.startsWith('CACHE ID')
-      ) {
-        continue;
-      }
-
-      if (!currentSection) {
-        continue;
-      }
-
-      const columns = normalized.split(/\s{2,}/);
-
-      if (currentSection === 'images' && columns.length >= 8) {
-        sections.images.push({
-          id: columns[2],
-          label: `${columns[0]}:${columns[1]}`,
-          detail: `${columns[6]} unique · ${columns[7]} containers`,
-          size: parseDockerSizeToBytes(columns[4]),
-          reclaimable:
-            columns[7] === '0' ? parseDockerSizeToBytes(columns[4]) : 0,
-        });
-      }
-
-      if (currentSection === 'containers' && columns.length >= 8) {
-        sections.containers.push({
-          id: columns[0],
-          label: columns[7],
-          detail: `${columns[1]} · ${columns[3]} volumes`,
-          size: parseDockerSizeToBytes(columns[4]),
-          state: columns[6],
-        });
-      }
-
-      if (currentSection === 'volumes' && columns.length >= 3) {
-        sections.volumes.push({
-          id: columns[0],
-          label: columns[0],
-          detail: `${columns[1]} links`,
-          size: parseDockerSizeToBytes(columns[2]),
-          reclaimable:
-            columns[1] === '0' ? parseDockerSizeToBytes(columns[2]) : 0,
-        });
-      }
-
-      if (currentSection === 'buildCache' && columns.length >= 7) {
-        sections.buildCache.push({
-          id: columns[0],
-          label: columns[0],
-          detail: `${columns[1]} · ${columns[4]} · usage ${columns[5]}`,
-          size: parseDockerSizeToBytes(columns[2]),
-          reclaimable: parseDockerSizeToBytes(columns[2]),
-        });
-      }
-    }
-
-    return sections;
+    return { images, containers, volumes, buildCache };
   }
 
   private async collectComposeOrphans(): Promise<DockerCleanupCandidateItem[]> {

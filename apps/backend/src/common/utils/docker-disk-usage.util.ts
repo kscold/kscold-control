@@ -24,6 +24,46 @@ const SIZE_UNITS: Record<string, number> = {
   PIB: 1024 ** 5,
 };
 
+/** 컨테이너가 이 상태이면 Docker 도 "사용 중"으로 센다 */
+const ACTIVE_CONTAINER_STATES = new Set(['running', 'paused', 'restarting']);
+
+/** `docker system df -v --format '{{json .}}'` 출력 중 쓰는 필드 */
+export interface DockerSystemDfJson {
+  Images?: Array<{
+    ID?: string;
+    Repository?: string;
+    Tag?: string;
+    Size?: string;
+    SharedSize?: string;
+    UniqueSize?: string;
+    Containers?: string;
+  }> | null;
+  Containers?: Array<{
+    ID?: string;
+    Names?: string;
+    Image?: string;
+    State?: string;
+    Status?: string;
+    Size?: string;
+    LocalVolumes?: string;
+  }> | null;
+  Volumes?: Array<{
+    Name?: string;
+    Size?: string;
+    Links?: string;
+    Labels?: string;
+  }> | null;
+  BuildCache?: Array<{
+    ID?: string;
+    CacheType?: string;
+    Size?: string;
+    InUse?: string;
+    Shared?: string;
+    LastUsedSince?: string;
+    UsageCount?: string;
+  }> | null;
+}
+
 export function parseDockerSizeToBytes(value: string): number {
   const normalized = value.trim().toUpperCase();
   if (!normalized || normalized === '0' || normalized === '0B') return 0;
@@ -39,6 +79,7 @@ export function parseDockerSizeToBytes(value: string): number {
   return Math.round(amount * multiplier);
 }
 
+/** `120MB (virtual 1GB)`·`1.2GB (87%)`처럼 괄호가 붙은 값에서 앞의 크기만 읽는다 */
 export function parseDockerReclaimableToBytes(value: string): number {
   return parseDockerSizeToBytes(value.split('(')[0] || '0B');
 }
@@ -60,80 +101,105 @@ export function unavailableDockerUsage(): DockerStorageUsage {
   };
 }
 
-function metricKey(type: unknown) {
-  switch (type) {
-    case 'Images':
-      return 'images';
-    case 'Containers':
-      return 'containers';
-    case 'Local Volumes':
-      return 'volumes';
-    case 'Build Cache':
-      return 'buildCache';
+/** `docker system df -v --format '{{json .}}'` 출력을 읽는다. 모양이 다르면 null */
+export function parseDockerSystemDfJson(
+  stdout: string,
+): DockerSystemDfJson | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(stdout);
+  } catch {
+    return null;
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return null;
+  }
+  const json = parsed as Record<string, unknown>;
+  const required = ['Images', 'Containers', 'Volumes'];
+  if (required.some((key) => !(key in json))) return null;
+  const listOrEmpty = (value: unknown) =>
+    value === null || value === undefined || Array.isArray(value);
+  if (
+    ![...required, 'BuildCache'].every((key) => listOrEmpty(json[key])) ||
+    [...required, 'BuildCache'].some((key) =>
+      ((json[key] as unknown[] | null | undefined) ?? []).some(
+        (row) => !row || typeof row !== 'object',
+      ),
+    )
+  ) {
+    return null;
+  }
+  return json as DockerSystemDfJson;
 }
 
-function validSize(value: string) {
-  const normalized = value.trim().toUpperCase();
-  if (normalized === '0') return true;
-  const match = normalized.match(/^(\d+(?:\.\d+)?)\s*([A-Z]+)$/);
-  return !!match && Number.isFinite(Number(match[1]) * SIZE_UNITS[match[2]]);
+/** 크기 문자열을 바이트로 읽는다. 못 읽는 값(N/A 등)은 0으로 본다 */
+function bytes(value: string | undefined): number {
+  return parseDockerReclaimableToBytes(value ?? '0B');
 }
 
-function readCount(value: unknown): number | null {
-  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
+function sum<T>(rows: T[], pick: (row: T) => number): number {
+  return rows.reduce((total, row) => total + pick(row), 0);
 }
 
-export function parseDockerSystemDfOutput(stdout: string): DockerStorageUsage {
+/**
+ * 상세 목록으로 항목별 사용량을 직접 센다.
+ *
+ * containerd 이미지 저장소를 쓰는 엔진에서는 `docker system df` 요약의 이미지 크기가
+ * 실제보다 두 배 가까이 나오고, 컨테이너가 쓰는 이미지까지 회수 가능으로 센다.
+ * 그래서 요약 행은 쓰지 않고 이미지·컨테이너·볼륨·빌드 캐시 목록에서 다시 계산한다.
+ * 쓰는지 알 수 없는 값(-1, N/A)은 회수 가능에서 빼서 지울 수 있는 양을 부풀리지 않는다.
+ */
+export function summarizeDockerDiskUsage(
+  json: DockerSystemDfJson,
+): DockerStorageUsage {
   const usage = unavailableDockerUsage();
-  const collected = new Set<string>();
-  for (const line of stdout.split('\n')) {
-    if (!line.trim()) continue;
-    let row: unknown;
-    try {
-      row = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!row || typeof row !== 'object' || !('Type' in row)) continue;
-    const key = metricKey(row.Type);
-    if (
-      !key ||
-      !('Size' in row) ||
-      typeof row.Size !== 'string' ||
-      !('Reclaimable' in row) ||
-      typeof row.Reclaimable !== 'string'
-    ) {
-      continue;
-    }
-    const active = readCount('Active' in row ? row.Active : null);
-    const totalCount = readCount('TotalCount' in row ? row.TotalCount : null);
-    // 정리 후보는 일부 행의 회수량도 사용하지만, 대시보드 합계에는 네 항목이 모두 필요하다.
-    usage[key] = {
-      size: parseDockerSizeToBytes(row.Size),
-      reclaimable: parseDockerReclaimableToBytes(row.Reclaimable),
-      active: active ?? 0,
-      totalCount: totalCount ?? 0,
-    };
-    if (
-      validSize(row.Size) &&
-      validSize(row.Reclaimable.split('(')[0]) &&
-      active !== null &&
-      totalCount !== null
-    ) {
-      collected.add(key);
-    } else {
-      collected.delete(key);
-    }
-  }
+  const images = json.Images ?? [];
+  const containers = json.Containers ?? [];
+  const volumes = json.Volumes ?? [];
+  const buildCache = json.BuildCache ?? [];
 
-  if (collected.size === 4) {
-    usage.collectionState = 'fresh';
-    usage.warning = null;
-  }
+  const imageBytes = (image: (typeof images)[number]) =>
+    bytes(image.UniqueSize ?? image.Size);
+  const unusedImages = images.filter((image) => image.Containers === '0');
+  usage.images = {
+    // 공유 레이어는 이미지마다 겹쳐 잡히므로 가장 큰 공유분만 한 번 더한다(추정치).
+    size:
+      sum(images, imageBytes) +
+      Math.max(0, ...images.map((image) => bytes(image.SharedSize))),
+    reclaimable: sum(unusedImages, imageBytes),
+    active: images.length - unusedImages.length,
+    totalCount: images.length,
+  };
+
+  const stopped = containers.filter(
+    (container) => !ACTIVE_CONTAINER_STATES.has(container.State ?? ''),
+  );
+  usage.containers = {
+    size: sum(containers, (container) => bytes(container.Size)),
+    reclaimable: sum(stopped, (container) => bytes(container.Size)),
+    active: containers.length - stopped.length,
+    totalCount: containers.length,
+  };
+
+  const unlinked = volumes.filter((volume) => volume.Links === '0');
+  usage.volumes = {
+    size: sum(volumes, (volume) => bytes(volume.Size)),
+    reclaimable: sum(unlinked, (volume) => bytes(volume.Size)),
+    active: volumes.length - unlinked.length,
+    totalCount: volumes.length,
+  };
+
+  // 다른 빌더와 함께 쓰는 캐시는 Docker 도 크기와 회수 가능에서 뺀다.
+  const ownCache = buildCache.filter((entry) => entry.Shared !== 'true');
+  usage.buildCache = {
+    size: sum(ownCache, (entry) => bytes(entry.Size)),
+    reclaimable: sum(
+      ownCache.filter((entry) => entry.InUse !== 'true'),
+      (entry) => bytes(entry.Size),
+    ),
+    active: buildCache.filter((entry) => entry.InUse === 'true').length,
+    totalCount: buildCache.length,
+  };
 
   usage.total =
     usage.images.size +
@@ -145,6 +211,7 @@ export function parseDockerSystemDfOutput(stdout: string): DockerStorageUsage {
     usage.containers.reclaimable +
     usage.volumes.reclaimable +
     usage.buildCache.reclaimable;
-
+  usage.collectionState = 'fresh';
+  usage.warning = null;
   return usage;
 }

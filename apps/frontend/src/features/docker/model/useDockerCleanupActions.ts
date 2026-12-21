@@ -10,7 +10,7 @@ export type DockerCleanupActionKey =
 const ACTION_LABEL: Record<DockerCleanupActionKey, string> = {
   images: 'dangling 이미지 정리',
   containers: '종료된 컨테이너 정리',
-  volumes: 'dangling 볼륨 정리',
+  volumes: '익명 볼륨 정리',
   buildCache: '빌드 캐시 정리',
 };
 
