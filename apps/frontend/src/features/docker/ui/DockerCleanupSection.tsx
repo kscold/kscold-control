@@ -156,8 +156,8 @@ export function DockerCleanupSection({
           onExecute={canDelete ? confirmAndRunAction : undefined}
         />
         <DockerCleanupCategoryCard
-          title="종료된 컨테이너"
-          description="꺼져 있는 컨테이너입니다. 일부러 꺼 둔 서비스일 수 있으니 지울 것만 골라 주세요. 볼륨은 남습니다."
+          title="꺼진 컨테이너"
+          description="종료됐거나 만들어만 두고 시작하지 않은 컨테이너입니다. 일부러 꺼 둔 서비스일 수 있으니 지울 것만 골라 주세요. 볼륨은 남습니다."
           category={candidates.containers}
           selectable
           actionKey="containers"

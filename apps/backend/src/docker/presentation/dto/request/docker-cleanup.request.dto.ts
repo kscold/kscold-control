@@ -17,7 +17,7 @@ export class DockerCleanupRequestDto {
   @IsBoolean()
   dryRun?: boolean;
 
-  /** 종료된 컨테이너 정리에서 지울 컨테이너 ID. 다른 정리에는 쓰지 않는다. */
+  /** 꺼진 컨테이너 정리에서 지울 컨테이너 ID. 다른 정리에는 쓰지 않는다. */
   @Expose()
   @IsOptional()
   @IsArray()

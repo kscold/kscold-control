@@ -21,7 +21,7 @@ interface DockerCleanupCategoryCardProps {
     key: DockerCleanupActionKey,
     selected?: { id: string; label: string }[],
   ) => void;
-  /** 한꺼번에 지우지 않고 하나씩 골라 지우는 분류(종료된 컨테이너) */
+  /** 한꺼번에 지우지 않고 하나씩 골라 지우는 분류(꺼진 컨테이너) */
   selectable?: boolean;
 }
 

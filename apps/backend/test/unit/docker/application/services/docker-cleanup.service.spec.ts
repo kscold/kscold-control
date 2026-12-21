@@ -16,8 +16,9 @@ import {
 } from '@/docker/domain/gateways/docker-artifact.gateway.interface';
 
 const DANGLING_ID = `sha256:${'a'.repeat(64)}`;
-const MB = 1024 ** 2;
-const GB = 1024 ** 3;
+// Docker CLI 크기 문자열은 1000 단위다.
+const MB = 1000 ** 2;
+const GB = 1000 ** 3;
 
 /** `docker system df -v --format '{{json .}}'` 모양의 시험 자료 */
 function detailedUsage() {
@@ -71,6 +72,16 @@ function detailedUsage() {
         Status: 'Exited (0) 2 days ago',
         LocalVolumes: '1',
         Size: '120MB',
+      },
+      // 만들어만 두고 시작하지 않은 컨테이너도 꺼진 컨테이너다.
+      {
+        ID: 'cont-created',
+        Names: 'never-started',
+        Image: 'web',
+        State: 'created',
+        Status: 'Created',
+        LocalVolumes: '0',
+        Size: '0B',
       },
       {
         ID: 'running-container',
@@ -214,6 +225,7 @@ describe('DockerCleanupService', () => {
     });
     expect(result.containers.items.map((item) => item.label)).toEqual([
       'old-blog',
+      'never-started',
     ]);
     expect(result.volumes.items.map((item) => item.label)).toEqual([
       'anon-volume',

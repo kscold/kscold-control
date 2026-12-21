@@ -87,7 +87,7 @@ describe('ShellOsMetricsRepository', () => {
     const repository = new ShellOsMetricsRepository();
     const initialTime = Date.now();
     const first = await repository.getDiskInfo();
-    expect(first.breakdown.dockerUsage.total).toBe(4 * 1024 ** 2);
+    expect(first.breakdown.dockerUsage.total).toBe(4 * 1000 ** 2);
     docker.mockResolvedValueOnce({ stdout: '' });
     statfs.mockResolvedValueOnce({ blocks: 100, bsize: 1024 ** 2, bavail: 10 });
     vi.setSystemTime(initialTime + 61_000);
@@ -99,7 +99,7 @@ describe('ShellOsMetricsRepository', () => {
         expect(next.breakdown.dockerUsage).toMatchObject({
           collectionState: 'stale',
           lastCollectedAt: initialTime,
-          total: 4 * 1024 ** 2,
+          total: 4 * 1000 ** 2,
           warning: expect.stringContaining('Docker'),
         });
       },

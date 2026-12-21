@@ -187,7 +187,7 @@ describe('DockerController', () => {
     expect(pruneBuildCacheUseCase.execute).toHaveBeenCalledWith(false);
   });
 
-  it('종료된 컨테이너 정리는 body가 없으면 dryRun=true로 실행한다', async () => {
+  it('꺼진 컨테이너 정리는 body가 없으면 dryRun=true로 실행한다', async () => {
     pruneExitedContainersUseCase.execute.mockResolvedValueOnce({});
 
     await controller.pruneExitedContainers();
