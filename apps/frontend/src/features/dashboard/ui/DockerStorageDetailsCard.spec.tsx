@@ -57,6 +57,9 @@ describe('DockerStorageDetailsCard', () => {
     expect(screen.getByText('Build Cache')).toBeInTheDocument();
     expect(screen.getByText(/마지막 수집/i)).toBeInTheDocument();
     expect(
+      screen.getByText(/회수 가능은 컨테이너가 쓰지 않는 양입니다/),
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(
         /엔진 내부 사용량과 실제 저장 경로 사용량은 다를 수 있습니다/i,
       ),

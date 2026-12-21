@@ -14,7 +14,8 @@ import type {
   MemoryStats,
 } from '../../domain/types/system-info.type';
 import {
-  parseDockerSystemDfOutput,
+  parseDockerSystemDfJson,
+  summarizeDockerDiskUsage,
   unavailableDockerUsage,
 } from '../../../common/utils/docker-disk-usage.util';
 import { resolveDockerHost } from '../../../common/utils/docker-host.util';
@@ -293,15 +294,21 @@ export class ShellOsMetricsRepository implements IOsMetricsRepository {
 
     try {
       // 셸 따옴표를 거치지 않도록 인자로 넘긴다(윈도우 cmd 는 작은따옴표를 모른다).
+      // 요약 행은 엔진에 따라 이미지 크기·회수 가능을 부풀려서, 상세 목록으로 다시 센다.
+      // 상세 출력도 같은 엔진 호출 한 번이라 요약보다 느리지 않다.
       const { stdout } = await execFileAsync(
         'docker',
-        ['system', 'df', '--format', '{{json .}}'],
+        ['system', 'df', '-v', '--format', '{{json .}}'],
         {
           env: { ...process.env, DOCKER_HOST: dockerHost },
           timeout: this.COMMAND_TIMEOUT,
+          maxBuffer: 20 * 1024 * 1024,
         },
       );
-      dockerUsage = parseDockerSystemDfOutput(stdout);
+      const detail = parseDockerSystemDfJson(stdout);
+      dockerUsage = detail
+        ? summarizeDockerDiskUsage(detail)
+        : unavailableDockerUsage();
     } catch (error) {
       dockerUsage = unavailableDockerUsage();
       this.logger.warn(

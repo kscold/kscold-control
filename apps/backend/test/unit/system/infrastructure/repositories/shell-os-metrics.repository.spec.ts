@@ -25,18 +25,22 @@ vi.mock('os', async (original) => {
   return { ...actual, cpus: vi.fn(actual.cpus), platform: () => 'linux' };
 });
 
+/** `docker system df -v --format '{{json .}}'` 모양으로 네 항목에 같은 크기를 하나씩 둔다 */
 const usage = (size: string) => ({
-  stdout: ['Images', 'Containers', 'Local Volumes', 'Build Cache']
-    .map((Type) =>
-      JSON.stringify({
-        Type,
+  stdout: JSON.stringify({
+    Images: [
+      {
+        ID: 'sha256:image',
         Size: size,
-        Active: '0',
-        TotalCount: '1',
-        Reclaimable: '0B',
-      }),
-    )
-    .join('\n'),
+        SharedSize: '0B',
+        UniqueSize: size,
+        Containers: '1',
+      },
+    ],
+    Containers: [{ ID: 'container', State: 'running', Size: size }],
+    Volumes: [{ Name: 'volume', Links: '1', Size: size }],
+    BuildCache: [{ ID: 'cache', InUse: 'false', Shared: 'false', Size: size }],
+  }),
 });
 
 describe('ShellOsMetricsRepository', () => {

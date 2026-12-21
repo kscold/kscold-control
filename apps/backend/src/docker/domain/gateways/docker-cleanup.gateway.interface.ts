@@ -6,12 +6,16 @@
  * 셸 명령으로 해석될 가능성을 차단함.
  */
 export interface IDockerCleanupGateway {
-  getUsageSummary(): Promise<string>;
+  /** `docker system df -v` 결과(JSON 한 덩어리) */
   getDetailedUsage(): Promise<string>;
+  /** 태그가 없는(dangling) 이미지 ID, 한 줄에 하나 */
+  listDanglingImageIds(): Promise<string>;
   pruneDanglingImages(): Promise<string>;
   /** 고른 컨테이너만 지움. 볼륨은 남김. */
   removeContainers(ids: string[]): Promise<string>;
-  pruneDanglingVolumes(): Promise<string>;
+  /** 넘긴 이름의 볼륨만 지움. */
+  removeVolumes(names: string[]): Promise<string>;
+  /** 지금 쓰지 않는 빌드 캐시를 모두 지움. */
   pruneBuildCache(): Promise<string>;
 }
 

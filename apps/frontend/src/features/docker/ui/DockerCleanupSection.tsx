@@ -167,8 +167,8 @@ export function DockerCleanupSection({
           onExecute={canDelete ? confirmAndRunAction : undefined}
         />
         <DockerCleanupCategoryCard
-          title="Dangling 볼륨"
-          description="현재 어떤 컨테이너와도 연결되지 않은 볼륨만 후보로 보여줍니다."
+          title="익명 볼륨"
+          description="이름 없이 만들어졌고 어떤 컨테이너와도 연결되지 않은 볼륨만 지웁니다. 이름 있는 볼륨은 보존용일 수 있어 건드리지 않습니다."
           category={candidates.volumes}
           actionKey="volumes"
           result={results.volumes}
@@ -178,7 +178,7 @@ export function DockerCleanupSection({
         />
         <DockerCleanupCategoryCard
           title="빌드 캐시"
-          description="Docker build 과정에서 남은 캐시입니다. 다음 빌드가 조금 느려질 수 있습니다."
+          description="Docker build 과정에서 남은 캐시 중 지금 쓰지 않는 것을 모두 지웁니다. 다음 빌드가 조금 느려질 수 있습니다."
           category={candidates.buildCache}
           actionKey="buildCache"
           result={results.buildCache}

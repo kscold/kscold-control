@@ -1,85 +1,156 @@
 import {
   parseDockerReclaimableToBytes,
   parseDockerSizeToBytes,
-  parseDockerSystemDfOutput,
+  parseDockerSystemDfJson,
+  summarizeDockerDiskUsage,
 } from '@/common/utils/docker-disk-usage.util';
 
-describe('docker-disk-usage.util', () => {
-  const emptyEngine = ['Images', 'Containers', 'Local Volumes', 'Build Cache']
-    .map((Type) =>
-      JSON.stringify({
-        Type,
-        Size: '0B',
-        Reclaimable: '0B (0%)',
-        Active: '0',
-        TotalCount: '0',
-      }),
-    )
-    .join('\n');
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
 
-  it('정상적으로 조회한 빈 엔진은 0바이트다', () => {
-    expect(parseDockerSystemDfOutput(emptyEngine)).toMatchObject({
-      total: 0,
-      collectionState: 'fresh',
-      warning: null,
-    });
+describe('docker-disk-usage.util', () => {
+  it('사이즈 문자열을 바이트로 변환한다', () => {
+    expect(parseDockerSizeToBytes('43.22GB')).toBeCloseTo(46407121633, -2);
+    expect(parseDockerSizeToBytes('418.8MB')).toBeCloseTo(439143629, -2);
+    expect(parseDockerSizeToBytes('0B')).toBe(0);
+    expect(parseDockerSizeToBytes('N/A')).toBe(0);
+  });
+
+  it('괄호가 붙은 값에서 앞의 용량만 추출한다', () => {
+    expect(parseDockerReclaimableToBytes('37.82GB (87%)')).toBeCloseTo(
+      40608915784,
+      -2,
+    );
+    expect(parseDockerReclaimableToBytes('120MB (virtual 1GB)')).toBe(120 * MB);
+    expect(parseDockerReclaimableToBytes('0B (0%)')).toBe(0);
   });
 
   it.each([
     '',
     'not json',
-    emptyEngine.replace('Images', 'Containers'),
-    emptyEngine.replace('0B', 'unknown'),
-    emptyEngine.replace('"TotalCount":"0"', '"TotalCount":"?"'),
-    emptyEngine.replace('"Active":"0"', '"Active":{"toString":null}'),
-    emptyEngine.replace('"Active":"0"', '"Active":[0]'),
-  ])(
-    '수집 결과에 누락되거나 읽지 못한 값이 있으면 미수집으로 표시한다 (%#)',
-    (output) => {
-      expect(parseDockerSystemDfOutput(output)).toMatchObject({
-        collectionState: 'unavailable',
-        lastCollectedAt: null,
-      });
-    },
-  );
-
-  it('불완전한 수집도 기존 정리 후보 계산에 쓰는 빌드 캐시 값은 보존한다', () => {
-    const usage = parseDockerSystemDfOutput(
-      '{"Type":"Build Cache","Active":"0","Reclaimable":"512MB","Size":"512MB","TotalCount":"2"}',
-    );
-    expect(usage.buildCache.reclaimable).toBe(512 * 1024 ** 2);
-    expect(usage.collectionState).toBe('unavailable');
+    '[]',
+    '{}',
+    '{"Images":{},"Containers":[],"Volumes":[]}',
+    '{"Images":[1],"Containers":[],"Volumes":[]}',
+    '{"Images":[],"Containers":[],"Volumes":[],"BuildCache":"x"}',
+    // 요약 출력(줄마다 JSON 한 개)은 상세 출력이 아니다.
+    '{"Type":"Images","Size":"1GB"}\n{"Type":"Containers","Size":"0B"}',
+  ])('상세 출력 모양이 아니면 읽지 않는다 (%#)', (stdout) => {
+    expect(parseDockerSystemDfJson(stdout)).toBeNull();
   });
 
-  it('사이즈 문자열을 바이트로 변환한다', () => {
-    expect(parseDockerSizeToBytes('43.22GB')).toBeCloseTo(46407121633, -2);
-    expect(parseDockerSizeToBytes('418.8MB')).toBeCloseTo(439143629, -2);
-    expect(parseDockerSizeToBytes('0B')).toBe(0);
+  it('빈 목록은 null 로 와도 0바이트로 센다', () => {
+    const json = parseDockerSystemDfJson(
+      '{"Images":null,"Containers":[],"Volumes":null,"BuildCache":null}',
+    );
+    expect(json).not.toBeNull();
+    expect(summarizeDockerDiskUsage(json!)).toMatchObject({
+      total: 0,
+      reclaimable: 0,
+      collectionState: 'fresh',
+      warning: null,
+    });
   });
 
-  it('재사용 가능 문자열에서 용량만 추출한다', () => {
-    expect(parseDockerReclaimableToBytes('37.82GB (87%)')).toBeCloseTo(
-      40608915784,
-      -2,
-    );
-    expect(parseDockerReclaimableToBytes('0B (0%)')).toBe(0);
+  it('컨테이너가 쓰는 이미지는 회수 가능에 넣지 않고, 공유 레이어는 한 번만 센다', () => {
+    const usage = summarizeDockerDiskUsage({
+      Images: [
+        {
+          ID: 'sha256:a',
+          Size: '5GB',
+          SharedSize: '0B',
+          UniqueSize: '5GB',
+          Containers: '1',
+        },
+        {
+          ID: 'sha256:b',
+          Size: '1GB',
+          SharedSize: '0B',
+          UniqueSize: '1GB',
+          Containers: '0',
+        },
+        {
+          ID: 'sha256:c',
+          Size: '100MB',
+          SharedSize: '10MB',
+          UniqueSize: '90MB',
+          Containers: '1',
+        },
+        {
+          ID: 'sha256:d',
+          Size: '400MB',
+          SharedSize: '10MB',
+          UniqueSize: '390MB',
+          Containers: '1',
+        },
+      ],
+      Containers: [],
+      Volumes: [],
+      BuildCache: [],
+    });
+
+    expect(usage.images).toEqual({
+      size: 6 * GB + 90 * MB + 390 * MB + 10 * MB,
+      reclaimable: 1 * GB,
+      active: 3,
+      totalCount: 4,
+    });
   });
 
-  it('docker system df 출력을 카테고리별로 파싱한다', () => {
-    const usage = parseDockerSystemDfOutput(
-      [
-        '{"Active":"6","Reclaimable":"37.82GB (87%)","Size":"43.22GB","TotalCount":"15","Type":"Images"}',
-        '{"Active":"6","Reclaimable":"0B (0%)","Size":"19.71GB","TotalCount":"6","Type":"Containers"}',
-        '{"Active":"9","Reclaimable":"418.8MB (21%)","Size":"1.966GB","TotalCount":"14","Type":"Local Volumes"}',
-        '{"Active":"0","Reclaimable":"0B","Size":"9.304GB","TotalCount":"50","Type":"Build Cache"}',
-      ].join('\n'),
-    );
+  it('쓰는지 알 수 없는 이미지·볼륨은 회수 가능에서 뺀다', () => {
+    const usage = summarizeDockerDiskUsage({
+      Images: [{ Size: '1GB', UniqueSize: '1GB', Containers: '-1' }],
+      Containers: [],
+      Volumes: [{ Name: 'data', Size: '2GB', Links: 'N/A' }],
+    });
 
-    expect(usage.images.totalCount).toBe(15);
-    expect(usage.containers.active).toBe(6);
-    expect(usage.volumes.reclaimable).toBeCloseTo(439143629, -2);
-    expect(usage.buildCache.size).toBeCloseTo(9990093930, -2);
-    expect(usage.total).toBeGreaterThan(usage.images.size);
-    expect(usage.reclaimable).toBeGreaterThan(usage.volumes.reclaimable);
+    expect(usage.images.reclaimable).toBe(0);
+    expect(usage.images.active).toBe(1);
+    expect(usage.volumes.reclaimable).toBe(0);
+    expect(usage.volumes.active).toBe(1);
+  });
+
+  it('컨테이너·볼륨·빌드 캐시도 Docker 기준대로 센다', () => {
+    const usage = summarizeDockerDiskUsage({
+      Images: [],
+      Containers: [
+        { ID: 'c1', State: 'running', Size: '7GB' },
+        { ID: 'c2', State: 'paused', Size: '1GB' },
+        { ID: 'c3', State: 'exited', Size: '120MB (virtual 1GB)' },
+      ],
+      Volumes: [
+        { Name: 'data', Links: '1', Size: '2GB' },
+        { Name: 'old', Links: '0', Size: '700MB' },
+        { Name: 'unknown', Links: '0', Size: 'N/A' },
+      ],
+      BuildCache: [
+        { ID: 'b1', Size: '1GB', InUse: 'false', Shared: 'false' },
+        { ID: 'b2', Size: '300MB', InUse: 'true', Shared: 'false' },
+        { ID: 'b3', Size: '200MB', InUse: 'false', Shared: 'true' },
+      ],
+    });
+
+    expect(usage.containers).toEqual({
+      size: 8 * GB + 120 * MB,
+      reclaimable: 120 * MB,
+      active: 2,
+      totalCount: 3,
+    });
+    expect(usage.volumes).toEqual({
+      size: 2 * GB + 700 * MB,
+      reclaimable: 700 * MB,
+      active: 1,
+      totalCount: 3,
+    });
+    expect(usage.buildCache).toEqual({
+      size: 1 * GB + 300 * MB,
+      reclaimable: 1 * GB,
+      active: 1,
+      totalCount: 3,
+    });
+    expect(usage.total).toBe(
+      usage.containers.size + usage.volumes.size + usage.buildCache.size,
+    );
+    expect(usage.reclaimable).toBe(120 * MB + 700 * MB + 1 * GB);
   });
 });

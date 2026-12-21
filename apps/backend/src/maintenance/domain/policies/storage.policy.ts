@@ -1,33 +1,13 @@
-import { parseDockerSizeToBytes } from '../../../common/utils/docker-disk-usage.util';
+import {
+  parseDockerSizeToBytes,
+  type DockerSystemDfJson,
+} from '../../../common/utils/docker-disk-usage.util';
 import type { DockerUsageSnapshot } from '../types/storage.type';
+
+export type { DockerSystemDfJson };
 
 /** 컨테이너 쓰기 레이어가 이보다 크면 안에 캐시·파일이 쌓인 것으로 본다 */
 export const CONTAINER_LAYER_WARNING_BYTES = 5 * 1024 ** 3;
-
-/** `docker system df -v --format '{{json .}}'` 출력 중 쓰는 필드 */
-export interface DockerSystemDfJson {
-  Images?: Array<{
-    ID?: string;
-    Repository?: string;
-    Tag?: string;
-    Size?: string;
-    UniqueSize?: string;
-    Containers?: string;
-  }>;
-  Containers?: Array<{
-    Names?: string;
-    Image?: string;
-    State?: string;
-    Size?: string;
-  }>;
-  Volumes?: Array<{
-    Name?: string;
-    Size?: string;
-    Links?: string;
-    Labels?: string;
-  }>;
-  BuildCache?: Array<{ Size?: string }> | null;
-}
 
 /** `df -B1 --output=size,used,avail` 출력에서 사용 중인 바이트를 꺼낸다 */
 export function parseDfUsedBytes(output: string): number | null {

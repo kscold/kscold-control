@@ -94,6 +94,10 @@ export function DockerStorageDetailsCard({
             </tbody>
           </table>
           <p className="mt-2 text-xs leading-5 text-gray-400">
+            회수 가능은 컨테이너가 쓰지 않는 양입니다. 백업·빌드가 쓰는 이미지나
+            보존용 볼륨도 들어갈 수 있습니다.
+          </p>
+          <p className="mt-1 text-xs leading-5 text-gray-400">
             엔진 내부 사용량과 실제 저장 경로 사용량은 다를 수 있습니다. 엔진{' '}
             {formatBytes(dockerUsage.total)}
             {dockerUsage.storagePath &&

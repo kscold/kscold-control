@@ -15,6 +15,110 @@ import {
   type IDockerArtifactGateway,
 } from '@/docker/domain/gateways/docker-artifact.gateway.interface';
 
+const DANGLING_ID = `sha256:${'a'.repeat(64)}`;
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+
+/** `docker system df -v --format '{{json .}}'` 모양의 시험 자료 */
+function detailedUsage() {
+  return {
+    Images: [
+      // 태그 없고 아무도 안 쓰는 이미지만 image prune 대상이다.
+      {
+        ID: DANGLING_ID,
+        Repository: '<none>',
+        Tag: '<none>',
+        Size: '1.5GB',
+        SharedSize: '0B',
+        UniqueSize: '1.5GB',
+        Containers: '0',
+      },
+      // 다이제스트로 고정해 받은 이미지: 목록엔 <none> 이지만 dangling 이 아니다.
+      {
+        ID: `sha256:${'b'.repeat(64)}`,
+        Repository: '<none>',
+        Tag: '<none>',
+        Size: '100MB',
+        SharedSize: '0B',
+        UniqueSize: '100MB',
+        Containers: '1',
+      },
+      {
+        ID: `sha256:${'c'.repeat(64)}`,
+        Repository: '<none>',
+        Tag: '<none>',
+        Size: '300MB',
+        SharedSize: '0B',
+        UniqueSize: '300MB',
+        Containers: '0',
+      },
+      {
+        ID: `sha256:${'d'.repeat(64)}`,
+        Repository: 'mongo',
+        Tag: '7',
+        Size: '1GB',
+        SharedSize: '0B',
+        UniqueSize: '1GB',
+        Containers: '0',
+      },
+    ],
+    Containers: [
+      {
+        ID: 'cont-exited',
+        Names: 'old-blog',
+        Image: 'web',
+        State: 'exited',
+        Status: 'Exited (0) 2 days ago',
+        LocalVolumes: '1',
+        Size: '120MB',
+      },
+      {
+        ID: 'running-container',
+        Names: 'web',
+        Image: 'web',
+        State: 'running',
+        Status: 'Up 2 days',
+        LocalVolumes: '0',
+        Size: '1GB',
+      },
+    ],
+    Volumes: [
+      {
+        Name: 'anon-volume',
+        Links: '0',
+        Size: '256MB',
+        Labels: 'com.docker.volume.anonymous=',
+      },
+      // 이름 있는 볼륨은 보존용일 수 있어 연결이 없어도 정리 후보가 아니다.
+      {
+        Name: 'kept-data',
+        Links: '0',
+        Size: '700MB',
+        Labels: 'com.docker.compose.project=old',
+      },
+      { Name: 'live-data', Links: '1', Size: '2GB', Labels: '' },
+    ],
+    BuildCache: [
+      {
+        ID: 'cache-1',
+        CacheType: 'regular',
+        Size: '512MB',
+        InUse: 'false',
+        Shared: 'false',
+        LastUsedSince: '5 minutes ago',
+        UsageCount: '1',
+      },
+      {
+        ID: 'cache-live',
+        CacheType: 'regular',
+        Size: '1GB',
+        InUse: 'true',
+        Shared: 'false',
+      },
+    ],
+  };
+}
+
 describe('DockerCleanupService', () => {
   let service: DockerCleanupService;
   let dockerCleanupGateway: Mocked<IDockerCleanupGateway>;
@@ -33,11 +137,11 @@ describe('DockerCleanupService', () => {
         {
           provide: DOCKER_CLEANUP_GATEWAY,
           useValue: {
-            getUsageSummary: vi.fn(),
             getDetailedUsage: vi.fn(),
+            listDanglingImageIds: vi.fn(),
             pruneDanglingImages: vi.fn(),
             removeContainers: vi.fn(),
-            pruneDanglingVolumes: vi.fn(),
+            removeVolumes: vi.fn(),
             pruneBuildCache: vi.fn(),
           },
         },
@@ -61,32 +165,11 @@ describe('DockerCleanupService', () => {
     dockerCleanupGateway = module.get(DOCKER_CLEANUP_GATEWAY);
     dockerArtifactGateway = module.get(DOCKER_ARTIFACT_GATEWAY);
 
-    dockerCleanupGateway.getUsageSummary.mockResolvedValue(
-      [
-        '{"Active":"1","Reclaimable":"1.5GB (100%)","Size":"1.5GB","TotalCount":"1","Type":"Images"}',
-        '{"Active":"1","Reclaimable":"120MB (100%)","Size":"120MB","TotalCount":"1","Type":"Containers"}',
-        '{"Active":"0","Reclaimable":"256MB (100%)","Size":"256MB","TotalCount":"1","Type":"Local Volumes"}',
-        '{"Active":"0","Reclaimable":"512MB","Size":"512MB","TotalCount":"2","Type":"Build Cache"}',
-      ].join('\n'),
-    );
     dockerCleanupGateway.getDetailedUsage.mockResolvedValue(
-      [
-        'Images space usage:',
-        'REPOSITORY          TAG                 IMAGE ID            CREATED             SIZE                SHARED SIZE         UNIQUE SIZE         CONTAINERS',
-        '<none>              <none>              imgdangling         2 days ago          1.5GB               0B                  1.5GB               0',
-        '',
-        'Containers space usage:',
-        'CONTAINER ID        IMAGE               COMMAND             LOCAL VOLUMES       SIZE                CREATED             STATUS              NAMES',
-        'cont-exited         ubuntu-blog         "node"              1                   120MB               2 days ago          Exited (0) 2 days ago  old-blog',
-        '',
-        'Local Volumes space usage:',
-        'VOLUME NAME         LINKS               SIZE',
-        'dangling-volume     0                   256MB',
-        '',
-        'Build cache usage: 512MB',
-        'CACHE ID            CACHE TYPE          SIZE                CREATED             LAST USED           USAGE               SHARED',
-        'cache-1             regular             512MB               2 days ago          5m ago             1                   false',
-      ].join('\n'),
+      JSON.stringify(detailedUsage()),
+    );
+    dockerCleanupGateway.listDanglingImageIds.mockResolvedValue(
+      `${DANGLING_ID}\n`,
     );
     dockerCleanupGateway.pruneDanglingImages.mockResolvedValue(
       'Deleted Images:\nuntagged: <none>:<none>\nTotal reclaimed space: 1.5GB',
@@ -125,10 +208,22 @@ describe('DockerCleanupService', () => {
     const result = await service.getCandidates();
 
     expect(result.images.items).toHaveLength(1);
-    expect(result.images.items[0].label).toBe('<none>:<none>');
-    expect(result.containers.items[0].label).toBe('old-blog');
-    expect(result.volumes.items[0].label).toBe('dangling-volume');
-    expect(result.buildCache.items[0].label).toBe('cache-1');
+    expect(result.images.items[0]).toMatchObject({
+      id: 'a'.repeat(12),
+      label: '<none>:<none>',
+    });
+    expect(result.containers.items.map((item) => item.label)).toEqual([
+      'old-blog',
+    ]);
+    expect(result.volumes.items.map((item) => item.label)).toEqual([
+      'anon-volume',
+    ]);
+    expect(result.buildCache.items.map((item) => item.label)).toEqual([
+      'cache-1',
+    ]);
+    expect(result.summary.reclaimableBytes).toBe(
+      1.5 * GB + 120 * MB + 256 * MB + 512 * MB,
+    );
     expect(result.composeOrphans.items[0].label).toBe('old-nginx');
     expect(result.artifactFiles.items[0].label).toBe('apps/frontend/dist');
     expect(result.summary.warningCount).toBe(0);
@@ -148,13 +243,86 @@ describe('DockerCleanupService', () => {
     expect(result.composeOrphans.items[0].label).toBe('old-nginx');
   });
 
+  it('다이제스트로 고정했거나 컨테이너가 쓰는 이미지는 이미지 후보가 아니다', async () => {
+    dockerCleanupGateway.listDanglingImageIds.mockResolvedValue(
+      [DANGLING_ID, `sha256:${'b'.repeat(64)}`].join('\n'),
+    );
+
+    const result = await service.getCandidates();
+
+    expect(result.images.items.map((item) => item.id)).toEqual([
+      'a'.repeat(12),
+    ]);
+  });
+
+  it('dangling 목록을 못 읽으면 이미지 후보를 비우고 경고한다', async () => {
+    dockerCleanupGateway.listDanglingImageIds.mockRejectedValue(
+      new Error('docker image ls failed'),
+    );
+
+    const result = await service.getCandidates();
+
+    expect(result.images.items).toEqual([]);
+    expect(result.warnings[0]).toContain('Dangling 이미지 목록');
+    expect(result.volumes.items).toHaveLength(1);
+  });
+
+  it('상세 사용량 모양이 다르면 빈 후보와 경고를 낸다', async () => {
+    dockerCleanupGateway.getDetailedUsage.mockResolvedValue('not json');
+
+    const result = await service.getCandidates();
+
+    expect(result.images.items).toEqual([]);
+    expect(result.volumes.items).toEqual([]);
+    expect(result.warnings).toEqual([
+      'Docker 상세 사용량을 읽지 못해서 일부 정보만 표시합니다.',
+    ]);
+  });
+
   it('dryRun으로 dangling 이미지 예상치를 반환한다', async () => {
     const result = await service.pruneDanglingImages(true);
 
     expect(result.success).toBe(true);
     expect(result.dryRun).toBe(true);
     expect(result.removedCount).toBe(1);
-    expect(result.reclaimedBytes).toBeGreaterThan(0);
+    expect(result.reclaimedBytes).toBe(1.5 * GB);
+  });
+
+  it('익명 볼륨만 이름으로 지우고 이름 있는 볼륨은 남긴다', async () => {
+    dockerCleanupGateway.removeVolumes.mockResolvedValue('anon-volume\n');
+
+    const result = await service.pruneDanglingVolumes(false);
+
+    expect(dockerCleanupGateway.removeVolumes).toHaveBeenCalledWith([
+      'anon-volume',
+    ]);
+    expect(result).toMatchObject({
+      dryRun: false,
+      removedCount: 1,
+      reclaimedBytes: 256 * MB,
+    });
+  });
+
+  it('지울 익명 볼륨이 없으면 볼륨 명령을 부르지 않는다', async () => {
+    const usage = detailedUsage();
+    usage.Volumes = usage.Volumes.filter(
+      (volume) => !volume.Labels.includes('anonymous'),
+    );
+    dockerCleanupGateway.getDetailedUsage.mockResolvedValue(
+      JSON.stringify(usage),
+    );
+
+    const result = await service.pruneDanglingVolumes(false);
+
+    expect(dockerCleanupGateway.removeVolumes).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ removedCount: 0, reclaimedBytes: 0 });
+  });
+
+  it('빌드 캐시 미리 보기는 쓰는 중인 캐시를 빼고 계산한다', async () => {
+    const result = await service.pruneBuildCache(true);
+
+    expect(result.removedCount).toBe(1);
+    expect(result.reclaimedBytes).toBe(512 * MB);
   });
 
   it('빌드 캐시 정리를 실행하면 실행 결과를 반환한다', async () => {

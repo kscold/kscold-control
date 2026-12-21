@@ -8,12 +8,19 @@ const execFileAsync = promisify(execFile);
 
 @Injectable()
 export class DockerCleanupAdapter implements IDockerCleanupGateway {
-  async getUsageSummary(): Promise<string> {
-    return this.run(['system', 'df', '--format', '{{json .}}']);
+  async getDetailedUsage(): Promise<string> {
+    return this.run(['system', 'df', '-v', '--format', '{{json .}}']);
   }
 
-  async getDetailedUsage(): Promise<string> {
-    return this.run(['system', 'df', '-v']);
+  async listDanglingImageIds(): Promise<string> {
+    return this.run([
+      'image',
+      'ls',
+      '--quiet',
+      '--no-trunc',
+      '--filter',
+      'dangling=true',
+    ]);
   }
 
   async pruneDanglingImages(): Promise<string> {
@@ -25,12 +32,14 @@ export class DockerCleanupAdapter implements IDockerCleanupGateway {
     return this.run(['container', 'rm', ...ids]);
   }
 
-  async pruneDanglingVolumes(): Promise<string> {
-    return this.run(['volume', 'prune', '-f']);
+  async removeVolumes(names: string[]): Promise<string> {
+    // volume prune 은 엔진 버전에 따라 이름 있는 볼륨까지 지우므로, 미리 보여준 것만 이름으로 지운다.
+    return this.run(['volume', 'rm', ...names]);
   }
 
   async pruneBuildCache(): Promise<string> {
-    return this.run(['builder', 'prune', '-f']);
+    // --all 이 없으면 dangling 캐시만 지워서, 화면에 보여준 회수 가능 양과 실제 정리량이 어긋난다.
+    return this.run(['builder', 'prune', '--all', '--force']);
   }
 
   /**
