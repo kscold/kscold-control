@@ -13,6 +13,8 @@ import {
   KeyRound,
   Keyboard,
   Hand,
+  Languages,
+  Command,
 } from 'lucide-react';
 import { api } from '@/shared/api';
 import { API_URL } from '@/shared/config';
@@ -27,17 +29,23 @@ import {
 } from '@/shared/ui';
 import {
   LOCAL_TARGET,
+  MAC_INPUT_SWITCH,
+  MAC_SHORTCUTS,
   OnlinePill,
   RemoteTargets,
   TargetDialog,
   addressOf,
+  chord,
   keysymForChar,
   keysymForKey,
   loadRdpClient,
+  macTyping,
   needsCredentials,
+  physicalKeysym,
   protocolOf,
   useRemoteTargets,
   wakeLabel,
+  type KeyEvent,
   type Target,
   type TargetDialogMode,
   type TouchMode,
@@ -53,6 +61,7 @@ interface DesktopClient {
   // RDP 는 sendKeysym, VNC 는 noVNC 의 sendKey 로 키를 보냄
   sendKeysym?(keysym: number): void;
   sendKey?: RFB['sendKey'];
+  focus?(): void;
   touchMode?: TouchMode;
 }
 
@@ -62,6 +71,20 @@ function pressKey(target: DesktopClient | null, keysym: number | undefined) {
   if (target.sendKeysym) return target.sendKeysym(keysym);
   target.sendKey?.(keysym, null, true);
   target.sendKey?.(keysym, null, false);
+}
+
+// 누름·뗌 순서를 그대로 VNC 로 보냄 (RDP 는 sendKey 가 없어 보내지 않음)
+function sendKeys(target: DesktopClient | null, events: readonly KeyEvent[]) {
+  if (!target?.sendKey || target.viewOnly) return;
+  for (const [keysym, down] of events) target.sendKey(keysym, null, down);
+}
+
+// 화면 키보드 글자 하나를 보냄. 맥(VNC)은 한글 글자를 받지 못하므로
+// 두벌식 키로 바꿔 원격 맥 입력기가 조합하게 함
+function typeChar(target: DesktopClient | null, char: string) {
+  const strokes = target?.sendKey ? macTyping(char) : undefined;
+  if (strokes) sendKeys(target, strokes);
+  else pressKey(target, keysymForChar(char));
 }
 
 export default function RemoteDesktopPage() {
@@ -95,6 +118,7 @@ export default function RemoteDesktopPage() {
   const [focused, setFocused] = useState(false);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [clipboardOpen, setClipboardOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState('local');
   const [dialog, setDialog] = useState<TargetDialogMode | null>(null);
   const [removing, setRemoving] = useState<Target | null>(null);
@@ -116,6 +140,7 @@ export default function RemoteDesktopPage() {
   const restore = () => {
     setFocused(false);
     setClipboardOpen(false);
+    setShortcutsOpen(false);
     setTargetsOpen(false);
     if (document.fullscreenElement === frame.current)
       void document.exitFullscreen().catch(() => {});
@@ -126,11 +151,60 @@ export default function RemoteDesktopPage() {
       if (event.key !== 'Escape') return;
       setTargetsOpen(false);
       setClipboardOpen(false);
+      setShortcutsOpen(false);
       if (!document.fullscreenElement) setFocused(false);
     };
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
   }, []);
+
+  // 맥(VNC): 내 입력기가 한글이어도 누른 자리의 영문 키를 보내 원격 맥 입력기가 조합하게 함.
+  // noVNC 는 화면 안 캔버스에서 키를 받으므로 바깥 영역에서 먼저 가로챔
+  useEffect(() => {
+    const area = screen.current;
+    if (!area) return;
+    const held = new Map<string, number>();
+    const down = (event: KeyboardEvent) => {
+      const target = client.current;
+      if (!target?.sendKey || target.viewOnly) return;
+      const keysym = physicalKeysym(event);
+      if (keysym === undefined) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // 맥은 ⌘를 누른 동안 다른 키를 뗀 신호를 주지 않아 바로 누르고 뗌 (noVNC 와 같은 처리)
+      if (event.metaKey) {
+        target.sendKey(keysym, event.code, true);
+        target.sendKey(keysym, event.code, false);
+        return;
+      }
+      // 누른 채 반복되면 처음 보낸 키를 그대로 씀
+      const pressed = held.get(event.code) ?? keysym;
+      held.set(event.code, pressed);
+      target.sendKey(pressed, event.code, true);
+    };
+    const up = (event: KeyboardEvent) => {
+      const keysym = held.get(event.code);
+      if (keysym === undefined) return;
+      held.delete(event.code);
+      event.preventDefault();
+      event.stopPropagation();
+      client.current?.sendKey?.(keysym, event.code, false);
+    };
+    // 초점을 잃으면 누른 채로 남은 키를 모두 뗌
+    const release = () => {
+      for (const [code, keysym] of held)
+        client.current?.sendKey?.(keysym, code, false);
+      held.clear();
+    };
+    area.addEventListener('keydown', down, true);
+    area.addEventListener('keyup', up, true);
+    area.addEventListener('focusout', release);
+    return () => {
+      area.removeEventListener('keydown', down, true);
+      area.removeEventListener('keyup', up, true);
+      area.removeEventListener('focusout', release);
+    };
+  }, [allowed]);
 
   useEffect(() => {
     const changed = () => {
@@ -193,6 +267,7 @@ export default function RemoteDesktopPage() {
     setSelectedId(target.id);
     setTargetsOpen(false);
     setClipboardOpen(false);
+    setShortcutsOpen(false);
     setUsername('');
     const attempt = generation.current;
     const controller = new AbortController();
@@ -327,6 +402,13 @@ export default function RemoteDesktopPage() {
     if (keyboardOpen) input.blur();
     else input.focus();
   };
+  // 내 맥이 먼저 가져가는 단축키를 원격 맥에 보냄. 휴대폰 키보드가 열려 있으면 그대로 두고,
+  // 아니면 원격 화면으로 초점을 돌려 바로 이어서 입력하게 함
+  const sendShortcut = (keysyms: readonly number[]) => {
+    const target = client.current;
+    sendKeys(target, chord(keysyms));
+    if (document.activeElement !== keyInput.current) target?.focus?.();
+  };
   const inputTools = connected && (
     <>
       <button
@@ -341,6 +423,35 @@ export default function RemoteDesktopPage() {
         <Keyboard size={16} />
         <span className="desktop-label">키보드</span>
       </button>
+      {protocol === 'vnc' && (
+        <>
+          <button
+            className={button}
+            aria-label="원격 맥 한/영 전환"
+            title={`원격 맥에 ${MAC_INPUT_SWITCH.keys} 보내기`}
+            disabled={viewOnly}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => sendShortcut(MAC_INPUT_SWITCH.keysyms)}
+          >
+            <Languages size={16} />
+            <span className="desktop-label">한/영</span>
+          </button>
+          <button
+            className={button}
+            aria-label="맥 단축키"
+            aria-expanded={shortcutsOpen}
+            disabled={viewOnly}
+            onClick={() => {
+              setShortcutsOpen(!shortcutsOpen);
+              setClipboardOpen(false);
+              setTargetsOpen(false);
+            }}
+          >
+            <Command size={16} />
+            <span className="desktop-label">단축키</span>
+          </button>
+        </>
+      )}
       {protocol === 'rdp' && (
         <button
           className={button}
@@ -377,7 +488,10 @@ export default function RemoteDesktopPage() {
           {inputTools}
           <button
             className={button}
-            onClick={() => setClipboardOpen(!clipboardOpen)}
+            onClick={() => {
+              setClipboardOpen(!clipboardOpen);
+              setShortcutsOpen(false);
+            }}
             aria-expanded={clipboardOpen}
           >
             클립보드
@@ -411,6 +525,7 @@ export default function RemoteDesktopPage() {
           onClick={() => {
             setTargetsOpen(!targetsOpen);
             setClipboardOpen(false);
+            setShortcutsOpen(false);
           }}
         >
           <PanelsTopLeft size={16} />
@@ -423,6 +538,7 @@ export default function RemoteDesktopPage() {
           onClick={() => {
             setClipboardOpen(!clipboardOpen);
             setTargetsOpen(false);
+            setShortcutsOpen(false);
           }}
         >
           <Clipboard size={16} />
@@ -550,13 +666,12 @@ export default function RemoteDesktopPage() {
               if (native.inputType === 'deleteContentBackward')
                 pressKey(client.current, keysymForKey('Backspace'));
               for (const char of native.data ?? '')
-                pressKey(client.current, keysymForChar(char));
+                typeChar(client.current, char);
               input.value = '';
             }}
             onCompositionEnd={(event) => {
               composed.current = event.data;
-              for (const char of event.data)
-                pressKey(client.current, keysymForChar(char));
+              for (const char of event.data) typeChar(client.current, char);
               event.currentTarget.value = '';
             }}
           />
@@ -767,6 +882,39 @@ export default function RemoteDesktopPage() {
           </>
         }
       />
+      {shortcutsOpen && connected && protocol === 'vnc' && (
+        <aside className="desktop-panel" aria-label="맥 단축키">
+          <button
+            className="desktop-panel-close"
+            aria-label="단축키 닫기"
+            onClick={() => setShortcutsOpen(false)}
+          >
+            <X size={18} />
+          </button>
+          <h2 className="text-lg font-semibold">맥 단축키</h2>
+          <p className="my-2 text-xs text-gray-400">
+            내 컴퓨터가 먼저 가져가서 원격으로 못 보내는 단축키를 대신 보냅니다.
+            키보드 글자는 원격 맥의 입력 소스대로 입력되니, 한글은 한/영으로
+            원격 맥을 한글로 바꾼 뒤 입력하세요.
+          </p>
+          <div className="desktop-shortcuts">
+            {MAC_SHORTCUTS.map((shortcut) => (
+              <button
+                key={shortcut.label}
+                className={button}
+                disabled={viewOnly}
+                onClick={() => {
+                  setShortcutsOpen(false);
+                  sendShortcut(shortcut.keysyms);
+                }}
+              >
+                <span>{shortcut.label}</span>
+                <kbd>{shortcut.keys}</kbd>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
       {clipboardOpen && (
         <aside className="desktop-panel" aria-label="텍스트 복사·붙여넣기">
           <button
@@ -779,8 +927,8 @@ export default function RemoteDesktopPage() {
           <h2 className="text-lg font-semibold">텍스트 복사·붙여넣기</h2>
           <p className="my-2 text-xs text-gray-400">
             맥에서 복사한 텍스트가 여기에 표시됩니다. 전송 후 맥에서 ⌘V로
-            붙여넣으세요. 한글 지원은 화면 공유 서버에 따라 다르며 파일 전송은
-            지원하지 않습니다.
+            붙여넣으세요. 한글이 깨지면 한/영으로 원격 맥을 한글로 바꾼 뒤
+            키보드로 입력하세요. 파일 전송은 지원하지 않습니다.
           </p>
           <TextArea
             aria-label="클립보드 텍스트"

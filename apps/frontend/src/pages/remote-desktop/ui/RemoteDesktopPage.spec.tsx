@@ -31,11 +31,17 @@ const fixture = vi.hoisted(() => ({
   paste: vi.fn(),
   credentials: vi.fn(),
   disconnect: vi.fn(),
+  sendKey: vi.fn(),
+  focus: vi.fn(),
+  // noVNC 캔버스가 직접 받은 키 (페이지가 먼저 가로채면 비어 있어야 함)
+  novncKeys: [] as string[],
   clients: [] as EventTarget[],
   options: undefined as unknown,
   openRdp: vi.fn(),
 }));
-vi.mock('@/features/remote-desktop/lib/rdp-client', () => ({ openRdp: fixture.openRdp }));
+vi.mock('@/features/remote-desktop/lib/rdp-client', () => ({
+  openRdp: fixture.openRdp,
+}));
 vi.mock('@/shared/model/auth.store', () => ({
   useAuthStore: () => fixture.auth,
 }));
@@ -48,10 +54,19 @@ vi.mock('@novnc/novnc', () => ({
       super();
       fixture.options = args[2];
       fixture.clients.push(this);
+      // noVNC 처럼 원격 화면 안 캔버스에서 키를 받음
+      const canvas = document.createElement('canvas');
+      canvas.tabIndex = 0;
+      canvas.addEventListener('keydown', (event) =>
+        fixture.novncKeys.push(event.key),
+      );
+      (args[0] as HTMLElement).appendChild(canvas);
     }
     disconnect = fixture.disconnect;
     clipboardPasteFrom = fixture.paste;
     sendCredentials = fixture.credentials;
+    sendKey = fixture.sendKey;
+    focus = fixture.focus;
   },
 }));
 
@@ -61,7 +76,20 @@ afterEach(() => {
   fixture.auth.user.roles = ['admin'];
   fixture.auth.impersonation = false;
   fixture.clients.length = 0;
+  fixture.novncKeys.length = 0;
 });
+
+// 맥(VNC)에 연결된 화면을 띄우고 noVNC 캔버스를 돌려줌
+async function connectMac() {
+  fixture.post.mockResolvedValue({ data: { ticket: 'test' } });
+  show();
+  fireEvent.click(screen.getByRole('button', { name: '연결' }));
+  await waitFor(() => expect(fixture.clients).toHaveLength(1));
+  act(() => fixture.clients[0].dispatchEvent(new Event('connect')));
+  return screen
+    .getByRole('region', { name: '원격 화면' })
+    .querySelector('canvas') as HTMLCanvasElement;
+}
 
 function show() {
   return render(
@@ -562,6 +590,87 @@ describe('원격 데스크톱 화면', () => {
     expect(
       screen.getByRole('button', { name: '터치 방식: 직접 누르기' }),
     ).toBeTruthy();
+  });
+
+  it('맥 연결은 내 입력기가 한글이어도 누른 자리의 영문 키를 보내고 영문 키는 noVNC 에 맡긴다', async () => {
+    const canvas = await connectMac();
+    fireEvent.keyDown(canvas, { key: 'ㅎ', code: 'KeyG' });
+    fireEvent.keyUp(canvas, { key: 'ㅎ', code: 'KeyG' });
+    // 조합 중(Process)이거나 Shift 로 쌍자음을 쳐도 자리 기준으로 보냄
+    fireEvent.keyDown(canvas, { key: 'Process', code: 'KeyR', shiftKey: true });
+    fireEvent.keyUp(canvas, { key: 'ㄲ', code: 'KeyR', shiftKey: true });
+    // ⌘를 누른 동안은 뗀 신호가 오지 않으므로 바로 누르고 뗌
+    fireEvent.keyDown(canvas, { key: 'ㅊ', code: 'KeyC', metaKey: true });
+    fireEvent.keyDown(canvas, { key: 'a', code: 'KeyA' });
+    expect(fixture.sendKey.mock.calls).toEqual([
+      [0x67, 'KeyG', true],
+      [0x67, 'KeyG', false],
+      [0x52, 'KeyR', true],
+      [0x52, 'KeyR', false],
+      [0x63, 'KeyC', true],
+      [0x63, 'KeyC', false],
+    ]);
+    expect(fixture.novncKeys).toEqual(['a']);
+  });
+
+  it('한/영과 맥 단축키는 내 맥이 가져가는 키 조합을 원격으로 보낸다', async () => {
+    await connectMac();
+    fireEvent.click(screen.getByRole('button', { name: '원격 맥 한/영 전환' }));
+    expect(fixture.sendKey.mock.calls).toEqual([
+      [0xffe3, null, true],
+      [0x20, null, true],
+      [0x20, null, false],
+      [0xffe3, null, false],
+    ]);
+    expect(fixture.focus).toHaveBeenCalledTimes(1);
+    fixture.sendKey.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '맥 단축키' }));
+    fireEvent.click(screen.getByRole('button', { name: /Mission Control/ }));
+    expect(fixture.sendKey.mock.calls).toEqual([
+      [0xffe3, null, true],
+      [0xff52, null, true],
+      [0xff52, null, false],
+      [0xffe3, null, false],
+    ]);
+    expect(
+      screen.queryByRole('complementary', { name: '맥 단축키' }),
+    ).toBeNull();
+  });
+
+  it('맥 연결의 화면 키보드는 한글을 두벌식 키로 바꿔 보낸다', async () => {
+    await connectMac();
+    const input = screen.getByLabelText('원격 키 입력') as HTMLInputElement;
+    fireEvent.input(input, {
+      target: { value: '한a' },
+      data: '한a',
+      inputType: 'insertText',
+    });
+    expect(
+      fixture.sendKey.mock.calls.map(([keysym, , down]) => [keysym, down]),
+    ).toEqual([
+      [0x67, true],
+      [0x67, false],
+      [0x6b, true],
+      [0x6b, false],
+      [0x73, true],
+      [0x73, false],
+      [0x61, true],
+      [0x61, false],
+    ]);
+  });
+
+  it('보기 전용이면 맥 키 변환과 단축키를 보내지 않는다', async () => {
+    const canvas = await connectMac();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.keyDown(canvas, { key: 'ㅎ', code: 'KeyG' });
+    expect(
+      (
+        screen.getByRole('button', {
+          name: '원격 맥 한/영 전환',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(fixture.sendKey).not.toHaveBeenCalled();
   });
 
   it('좁은 화면에서도 도구 버튼은 아이콘만으로 이름을 유지한다', () => {
