@@ -416,3 +416,17 @@
     padding: 4px 10px;
   }
 }
+/* 맥 단축키 목록: 이름은 왼쪽, 실제로 보내는 키 조합은 오른쪽 */
+.desktop-shortcuts {
+  display: grid;
+  gap: 8px;
+}
+.desktop-shortcuts .desktop-button {
+  justify-content: space-between;
+  width: 100%;
+}
+.desktop-shortcuts kbd {
+  font: inherit;
+  font-size: 12px;
+  color: #a7b9d2;
+}
