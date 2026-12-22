@@ -93,6 +93,31 @@ test('설치 도구의 압축 파일에서 첫 디렉터리를 제거하고 앱�
   assert.equal(await readFile(join(target, 'main.js'), 'utf8'), 'example');
 });
 
+test('설치 도구가 앱 정보 목록(plist)을 만들고 한글과 함께 다시 읽음', () => {
+  const plist = packager('plist');
+  const info = {
+    CFBundleName: '설치 확인',
+    CFBundleVersion: '1.7.1',
+    LSUIElement: true,
+    CFBundleURLTypes: [{ CFBundleURLSchemes: ['example'] }],
+  };
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(plist.parse(plist.build(info)))),
+    info,
+  );
+});
+
+test('화면 시험 환경의 문서 해석기가 한글과 짝이 깨진 문자를 처리함', () => {
+  const frontend = createRequire(
+    new URL('../../apps/frontend/package.json', import.meta.url),
+  );
+  const { parseFragment, serialize } = createRequire(frontend.resolve('jsdom'))(
+    'parse5',
+  );
+  assert.equal(serialize(parseFragment('<p>확인</p>')), '<p>확인</p>');
+  assert.match(serialize(parseFragment('<p>\uDC00\uDC00끝</p>')), /끝<\/p>$/);
+});
+
 test('네이티브 모듈 설치에 쓰는 헤더 압축을 풀 때 필터와 상위 경로 제거를 유지함', async (t) => {
   const dir = await workspace(t);
   const rebuild = createRequire(desktopRequire.resolve('@electron/rebuild'));
