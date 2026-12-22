@@ -11,8 +11,8 @@ Control의 `/remote-desktop`에서 서버 컴퓨터의 화면을 보고 마우�
 연결 종료 후 `연결`을 누르면 마지막으로 선택한 대상에 다시 연결합니다.
 
 기본 대상은 맥미니입니다. `접속 정보 변경`에서 사용자 이름과 암호를 입력하고 저장하면 다음 연결부터 자동 인증에 사용합니다.
-`대상 추가`로 다른 컴퓨터도 등록할 수 있습니다. 서버의 SSH 로컬 터널 포트를 입력하며 임의의 외부 VNC 주소에는 직접 연결하지 않습니다.
-Windows RDP는 이 기능의 지원 대상이 아닙니다.
+`대상 추가`로 다른 컴퓨터도 등록할 수 있습니다. 주소를 비우면 서버의 SSH 로컬 터널 포트로 붙고, 주소는 같은 망의 사설 IPv4(10.x, 172.16~31.x, 192.168.x)만 받습니다. 인터넷 주소와 호스트 이름에는 연결하지 않습니다.
+Windows PC는 연결 방식을 RDP로 고릅니다(아래 `Windows RDP`). MAC 주소를 넣으면 꺼진 PC를 매직 패킷으로 깨울 수 있습니다.
 
 접속 정보는 DB에 AES-256-GCM으로 암호화하여 저장합니다. 대상 ID에 암호문을 묶으며, 목록 API에는 계정·암호를 반환하지 않습니다.
 모든 전체 관리자가 저장된 접속 정보를 사용할 수 있으므로 관리자 계정 공유를 금지하세요.
@@ -46,7 +46,7 @@ REMOTE_DESKTOP_USERNAME=
 
 Origin에는 경로와 마지막 `/`를 넣지 않습니다. 브라우저가 접속한 주소와 정확히 같아야 합니다.
 `REMOTE_DESKTOP_USERNAME`은 기본 대상의 로그인 카드에 미리 채울 사용자 이름입니다. 다른 원격 대상에는 적용하지 않으며 저장된 계정이 있으면 그 값을 우선 사용합니다.
-중계 대상은 항상 백엔드의 `127.0.0.1`입니다. 브라우저에서 임의의 호스트·포트를 지정할 수 없습니다.
+브라우저에서 임의의 호스트·포트를 지정할 수 없습니다. 서버는 저장할 때 검사한 대상 주소(없으면 백엔드의 `127.0.0.1`)로만 연결합니다.
 백엔드가 다른 컴퓨터 또는 컨테이너에서 실행된다면 그 환경의 loopback으로 연결되는 안전한 SSH 로컬 터널을 별도로 구성하세요.
 
 macOS 시스템 설정의 화면 공유를 켜고 접속 가능한 사용자를 제한합니다.
@@ -68,6 +68,49 @@ location = /api/remote-desktop/socket {
     proxy_send_timeout 960s;
 }
 ```
+
+## Windows RDP
+
+RDP 대상은 Apache Guacamole의 guacd를 거칩니다. guacd를 띄우고 백엔드 환경에 그 주소를 넣습니다. 비워 두면 RDP 연결표를 발급하지 않습니다.
+
+```dotenv
+GUACD_HOST=127.0.0.1
+GUACD_PORT=4822
+```
+
+RDP 계정은 브라우저로 보내지 않고 서버가 guacd에만 넘깁니다.
+RDP 연결표는 주소 뒤에 붙어 오므로 Nginx에서 이 경로의 접근 기록을 끄고, 위 `socket` 블록과 같은 값으로 백엔드에 전달합니다.
+
+```nginx
+location = /api/remote-desktop/guac {
+    access_log off;
+    proxy_pass http://127.0.0.1:4000;
+    # 나머지 proxy_* 설정은 /api/remote-desktop/socket 과 같음
+}
+```
+
+## macOS 15 로컬 네트워크 권한
+
+macOS 15(Sequoia)부터 같은 망 주소(공유기 안쪽 PC)로 나가는 연결에는 `로컬 네트워크` 권한이 필요합니다.
+launchd·PM2로 띄운 node는 권한을 묻는 창을 띄울 수 없어 `EHOSTUNREACH`(No route to host)로 막히고, Colima 같은 도커 VM 안의 guacd도 같은 이유로 막힙니다.
+이때 켜져 있는 PC가 화면에 `꺼짐`으로 보이고, RDP는 guacd 로그에 원인과 다른 `Server refused connection (wrong security type?)`이 남습니다.
+루프백(이 컴퓨터, SSH 터널)은 이 제한을 받지 않습니다.
+
+애플이 서명한 `/usr/bin/python3`는 이 제한을 받지 않습니다. 아래처럼 설정하면 백엔드가 이 파이썬으로 저장소의 도우미(`scripts/remote-desktop-lan-bridge.py`, 표준 라이브러리만 씀)를 띄워 같은 망 일을 맡깁니다.
+
+```dotenv
+REMOTE_DESKTOP_LAN_BRIDGE=/usr/bin/python3
+# guacd가 도커 컨테이너 안이면 host.docker.internal, 이 서버에서 바로 돌면 127.0.0.1
+REMOTE_DESKTOP_BRIDGE_HOST=host.docker.internal
+```
+
+- 주소가 있는 대상(같은 망 사설 IPv4)의 켜짐 확인·깨우기·RDP·VNC 연결을 도우미가 합니다. 주소가 없는 대상(이 컴퓨터, SSH 터널)은 지금처럼 node가 바로 붙습니다.
+- 연결할 때마다 도우미가 `127.0.0.1`의 빈 포트에 중계를 열고 그 포트로 들어온 연결만 대상에 잇습니다. VNC는 백엔드가, RDP는 guacd가 `REMOTE_DESKTOP_BRIDGE_HOST:중계 포트`로 붙습니다. Colima 컨테이너의 `host.docker.internal`은 맥의 루프백으로 이어집니다.
+- 중계는 원격 연결이 끝나면 함께 끝납니다. 백엔드가 갑자기 죽어도 도우미는 표준 입력이 닫힌 것을 보고 끝나고, 20초 안에 첫 연결이 오지 않아도 스스로 끝납니다. 주고받는 내용은 어디에도 남기지 않습니다.
+- 중계가 열려 있는 동안에는 이 서버의 다른 프로세스와 도커 VM의 컨테이너도 그 포트로 대상에 닿을 수 있습니다. 대상 PC의 계정 인증(RDP NLA 등)은 그대로 필요합니다.
+- `/usr/bin/python3`는 Xcode Command Line Tools(`xcode-select --install`)가 있어야 동작합니다. Homebrew 등 애플이 서명하지 않은 파이썬은 node처럼 막힙니다.
+- 도우미를 쓰지 못하면 백엔드 로그의 `remote-desktop.lan-bridge-failed`에 원인이 남습니다. `[Errno 65] No route to host`이면 도우미도 권한에 막힌 것입니다.
+- `iptables` DNAT나 고정 포트 중계처럼 손으로 만든 우회는 필요하지 않습니다. 이 설정을 켠 뒤에는 지웁니다.
 
 ## 키보드와 한글
 

@@ -5,6 +5,9 @@ const OCTET = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
 const IPV4 = new RegExp(`^${OCTET}(\\.${OCTET}){3}$`);
 const MAC = /^[0-9a-f]{2}([:-])[0-9a-f]{2}(\1[0-9a-f]{2}){4}$/i;
 
+// 장비마다 듣는 포트가 달라 9번(discard)과 7번(echo)에 모두 보냄.
+export const WAKE_PORTS: readonly number[] = [9, 7];
+
 // 사설 IPv4 숫자 주소만 허용함. 호스트 이름은 DNS 응답에 따라 망 밖으로 나갈 수 있어 받지 않음.
 export function isPrivateIPv4(value: string): boolean {
   if (!IPV4.test(value)) return false;
@@ -41,8 +44,7 @@ export async function sendMagicPacket(mac: string, broadcast: string) {
         resolve();
       });
     });
-    // 장비마다 듣는 포트가 달라 9번(discard)과 7번(echo)에 모두 보냄.
-    for (const port of [9, 7])
+    for (const port of WAKE_PORTS)
       await new Promise<void>((resolve, reject) =>
         socket.send(packet, port, broadcast, (error) =>
           error ? reject(error) : resolve(),

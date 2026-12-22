@@ -69,6 +69,8 @@ module.exports = {
           'REMOTE_DESKTOP_USERNAME',
           'GUACD_HOST',
           'GUACD_PORT',
+          'REMOTE_DESKTOP_LAN_BRIDGE',
+          'REMOTE_DESKTOP_BRIDGE_HOST',
           'ADMIN_EMAIL',
           'ADMIN_PASSWORD',
           'SEED_ADMIN_BOOTSTRAP',

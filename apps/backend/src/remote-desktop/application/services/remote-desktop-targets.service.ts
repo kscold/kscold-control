@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -12,11 +13,13 @@ import type { SaveDesktopTargetDto } from '../dto/save-desktop-target.dto';
 import { randomUUID } from 'node:crypto';
 import { SecretEncryptionService } from '../../../common/crypto/secret-encryption.service';
 import {
+  DESKTOP_NETWORK_GATEWAY,
+  type IDesktopNetworkGateway,
+} from '../../domain/gateways/desktop-network.gateway.interface';
+import {
   defaultBroadcast,
   isPrivateIPv4,
   normalizeMac,
-  probeTcp,
-  sendMagicPacket,
 } from '../../infrastructure/gateways/remote-desktop-network';
 
 interface TargetRow {
@@ -51,6 +54,8 @@ export class RemoteDesktopTargetsService {
     private readonly db: DataSource,
     private readonly encryption: SecretEncryptionService,
     private readonly config: ConfigService,
+    @Inject(DESKTOP_NETWORK_GATEWAY)
+    private readonly desktopNetwork: IDesktopNetworkGateway,
   ) {}
 
   private local() {
@@ -194,7 +199,9 @@ export class RemoteDesktopTargetsService {
   async status(id: string) {
     const row = await this.row(id);
     const port = row?.port ?? this.local().port;
-    return { online: await probeTcp(row?.host || '127.0.0.1', port) };
+    return {
+      online: await this.desktopNetwork.probe(row?.host || '127.0.0.1', port),
+    };
   }
 
   async wake(id: string) {
@@ -210,7 +217,7 @@ export class RemoteDesktopTargetsService {
     this.lastWake.set(id, now);
     // 저장 시 host 나 broadcast 중 하나는 반드시 있음.
     const broadcast = row.wake_broadcast || defaultBroadcast(row.host!);
-    await sendMagicPacket(row.wake_mac, broadcast);
+    await this.desktopNetwork.wake(row.wake_mac, broadcast);
     this.logger.log({ event: 'remote-desktop.wake-sent', targetId: id });
     return { sent: true };
   }
