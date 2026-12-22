@@ -4,9 +4,16 @@ import { DataSource } from 'typeorm';
 import { RemoteDesktopTargetsService } from '../../../../../src/remote-desktop/application/services/remote-desktop-targets.service';
 import { SecretEncryptionService } from '../../../../../src/common/crypto/secret-encryption.service';
 import { sanitizeHttpRequestBody } from '../../../../../src/common/utils/http-log-sanitizer.util';
+import { DESKTOP_NETWORK_GATEWAY } from '../../../../../src/remote-desktop/domain/gateways/desktop-network.gateway.interface';
 
 describe('저장된 원격 접속 대상', () => {
   const query = vi.fn();
+  const network = {
+    relaying: vi.fn(),
+    probe: vi.fn(),
+    wake: vi.fn(),
+    open: vi.fn(),
+  };
   let service: RemoteDesktopTargetsService;
   let encryption: SecretEncryptionService;
   const input = {
@@ -19,11 +26,14 @@ describe('저장된 원격 접속 대상', () => {
 
   beforeEach(async () => {
     query.mockReset();
+    network.probe.mockReset().mockResolvedValue(true);
+    network.wake.mockReset().mockResolvedValue(undefined);
     const module = await Test.createTestingModule({
       providers: [
         RemoteDesktopTargetsService,
         SecretEncryptionService,
         { provide: DataSource, useValue: { query } },
+        { provide: DESKTOP_NETWORK_GATEWAY, useValue: network },
         {
           provide: ConfigService,
           useValue: new ConfigService({
@@ -256,5 +266,59 @@ describe('저장된 원격 접속 대상', () => {
       { id: 'second', host: '10.0.0.5', wake_mac: null },
     ]);
     await expect(service.wake('second')).rejects.toThrow('깨우기 정보');
+    expect(network.wake).not.toHaveBeenCalled();
+  });
+
+  it('상태는 저장된 주소로, 주소 없는 대상은 이 서버 루프백으로 망 게이트웨이에 묻는다', async () => {
+    query.mockResolvedValueOnce([
+      { id: 'second', host: '10.0.0.5', port: 3389 },
+    ]);
+    await expect(service.status('second')).resolves.toEqual({ online: true });
+    expect(network.probe).toHaveBeenLastCalledWith('10.0.0.5', 3389);
+
+    network.probe.mockResolvedValueOnce(false);
+    query.mockResolvedValueOnce([]);
+    await expect(service.status('local')).resolves.toEqual({ online: false });
+    expect(network.probe).toHaveBeenLastCalledWith('127.0.0.1', 5900);
+  });
+
+  it('깨우기는 저장된 브로드캐스트나 주소의 /24 브로드캐스트로 망 게이트웨이를 거쳐 보낸다', async () => {
+    query.mockResolvedValueOnce([
+      {
+        id: 'second',
+        host: '10.0.0.5',
+        wake_mac: '00:00:5e:00:53:0a',
+        wake_broadcast: null,
+      },
+    ]);
+    await expect(service.wake('second')).resolves.toEqual({ sent: true });
+    expect(network.wake).toHaveBeenLastCalledWith(
+      '00:00:5e:00:53:0a',
+      '10.0.0.255',
+    );
+
+    query.mockResolvedValueOnce([
+      {
+        id: 'third',
+        host: null,
+        wake_mac: '00:00:5e:00:53:0b',
+        wake_broadcast: '10.0.1.255',
+      },
+    ]);
+    await service.wake('third');
+    expect(network.wake).toHaveBeenLastCalledWith(
+      '00:00:5e:00:53:0b',
+      '10.0.1.255',
+    );
+  });
+
+  it('깨우기 신호를 못 보내면 오류를 그대로 돌려준다', async () => {
+    query.mockResolvedValue([
+      { id: 'second', host: '10.0.0.5', wake_mac: '00:00:5e:00:53:0a' },
+    ]);
+    network.wake.mockRejectedValueOnce(
+      new Error('깨우기 신호를 보내지 못했습니다.'),
+    );
+    await expect(service.wake('second')).rejects.toThrow('깨우기 신호');
   });
 });

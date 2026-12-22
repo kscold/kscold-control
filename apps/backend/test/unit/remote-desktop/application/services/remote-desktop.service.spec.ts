@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { Logger } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { createServer as createHttpServer, Server } from 'node:http';
@@ -13,6 +14,11 @@ import {
 import { USER_REPOSITORY } from '../../../../../src/rbac/domain/repositories/user.repository.interface';
 import { SessionVerifier } from '../../../../../src/auth/application/services/session-verifier.service';
 import { SessionConnectionRegistry } from '../../../../../src/auth/application/services/session-connection-registry.service';
+import {
+  DESKTOP_NETWORK_GATEWAY,
+  type DesktopRoute,
+} from '../../../../../src/remote-desktop/domain/gateways/desktop-network.gateway.interface';
+import { HostDesktopNetworkGateway } from '../../../../../src/remote-desktop/infrastructure/gateways/host-desktop-network.gateway';
 import { browser, sessionHarness } from '../../../auth/fakes/auth-session.fake';
 
 describe('원격 데스크톱 보안 중계', () => {
@@ -21,6 +27,8 @@ describe('원격 데스크톱 보안 중계', () => {
   let service: RemoteDesktopService;
   let url: string;
   let config: ConfigService;
+  // 기본은 실제 게이트웨이(도우미 없음, node 가 바로 붙음). 중계 경로는 시험마다 흉내 낸다.
+  let gateway: HostDesktopNetworkGateway;
   const administrator = {
     id: 'admin-id',
     email: 'admin@example.com',
@@ -59,9 +67,14 @@ describe('원격 데스크톱 보안 중계', () => {
         { provide: USER_REPOSITORY, useValue: users },
         { provide: SessionVerifier, useValue: auth.verifier },
         { provide: SessionConnectionRegistry, useValue: auth.connections },
+        {
+          provide: DESKTOP_NETWORK_GATEWAY,
+          useClass: HostDesktopNetworkGateway,
+        },
       ],
     }).compile();
     service = module.get(RemoteDesktopService);
+    gateway = module.get(DESKTOP_NETWORK_GATEWAY);
     service.onApplicationBootstrap();
     http.listen(0, '127.0.0.1');
     await once(http, 'listening');
@@ -74,11 +87,20 @@ describe('원격 데스크톱 보안 중계', () => {
       new Promise<void>((resolve) => http.close(() => resolve())),
       new Promise<void>((resolve) => tcp.close(() => resolve())),
     ]);
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
   function connect(ticket: string, origin = 'https://control.example.com') {
     return new WebSocket(url, ['binary', `ticket.${ticket}`], { origin });
+  }
+
+  function connections() {
+    return new Promise<number>((resolve, reject) =>
+      tcp.getConnections((error, count) =>
+        error ? reject(error) : resolve(count),
+      ),
+    );
   }
 
   async function session(autoPong = true) {
@@ -226,12 +248,133 @@ describe('원격 데스크톱 보안 중계', () => {
       client.close();
     });
 
+    it('같은 망 중계를 쓰면 guacd 에 이 서버 이름과 중계 포트를 넘기고 끝나면 중계를 닫는다', async () => {
+      vi.stubEnv('REMOTE_DESKTOP_BRIDGE_HOST', 'host.docker.internal');
+      vi.spyOn(gateway, 'relaying').mockReturnValue(true);
+      const relayClose = vi.fn();
+      vi.spyOn(gateway, 'open').mockResolvedValue({
+        host: '127.0.0.1',
+        port: 40000,
+        relayed: true,
+        close: relayClose,
+      });
+      const client = guac(service.issue(administrator, rdpTarget).ticket);
+      const messages: string[] = [];
+      client.on('message', (data) => messages.push(data.toString()));
+      await once(client, 'open');
+      await vi.waitFor(() => expect(messages).toHaveLength(2));
+      expect(gateway.open).toHaveBeenCalledWith('10.0.0.5', 3389);
+      expect(received).toContain(
+        '7.connect,13.VERSION_1_5_0,20.host.docker.internal,5.40000,6.tester,19.not-a-real-password,3.any;',
+      );
+      expect(received).not.toContain('10.0.0.5');
+      const closed = once(client, 'close');
+      client.close();
+      await closed;
+      await vi.waitFor(() => expect(relayClose).toHaveBeenCalledTimes(1));
+    });
+
+    it('같은 망 중계를 쓰는데 guacd 가 이 서버에 닿을 이름이 없으면 RDP 표를 발급하지 않는다', () => {
+      vi.spyOn(gateway, 'relaying').mockReturnValue(true);
+      expect(() => service.issue(administrator, rdpTarget)).toThrow(
+        'REMOTE_DESKTOP_BRIDGE_HOST',
+      );
+    });
+
     it('VNC 표로 RDP 경로에 붙거나 RDP 표로 VNC 경로에 붙을 수 없다', async () => {
       const vnc = guac(service.issue(administrator).ticket);
       await once(vnc, 'error');
       const rdp = connect(service.issue(administrator, rdpTarget).ticket);
       await once(rdp, 'error');
       expect(received).toBe('');
+    });
+  });
+
+  describe('같은 망 중계(macOS 로컬 네트워크 권한)', () => {
+    const lanVnc = {
+      id: 'mac',
+      host: '10.0.0.7',
+      port: 5900,
+      protocol: 'vnc' as const,
+    };
+
+    function relayToEcho() {
+      const close = vi.fn();
+      vi.spyOn(gateway, 'open').mockResolvedValue({
+        host: '127.0.0.1',
+        port: (tcp.address() as AddressInfo).port,
+        relayed: true,
+        close,
+      });
+      return close;
+    }
+
+    it('VNC 같은 망 대상은 중계 포트로 붙고 연결이 끝나면 중계를 닫는다', async () => {
+      const relayClose = relayToEcho();
+      const incoming = once(tcp, 'connection');
+      const client = connect(service.issue(administrator, lanVnc).ticket);
+      await once(client, 'open');
+      const [target] = await incoming;
+      expect(gateway.open).toHaveBeenCalledWith('10.0.0.7', 5900);
+      const echoed = once(client, 'message');
+      client.send(Buffer.from([1, 2, 3]));
+      expect((await echoed)[0]).toEqual(Buffer.from([1, 2, 3]));
+      expect(relayClose).not.toHaveBeenCalled();
+      const closed = once(target, 'close');
+      client.close();
+      await closed;
+      expect(relayClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('중계를 켜도 주소 없는 대상(이 컴퓨터·SSH 터널)은 루프백으로 바로 붙는다', async () => {
+      // 도우미를 띄우려 했다면 없는 경로라 연결이 실패함.
+      vi.stubEnv('REMOTE_DESKTOP_LAN_BRIDGE', '/nonexistent/python3');
+      const { client, target } = await session();
+      const closed = once(target, 'close');
+      client.close();
+      await closed;
+    });
+
+    it('길이 열리기 전에 세션이 끊기면 나중에 열린 중계를 바로 닫고 대상에 붙지 않는다', async () => {
+      let resolveRoute: (route: DesktopRoute) => void = () => undefined;
+      vi.spyOn(gateway, 'open').mockReturnValue(
+        new Promise<DesktopRoute>((resolve) => {
+          resolveRoute = resolve;
+        }),
+      );
+      const client = connect(service.issue(administrator, lanVnc).ticket);
+      await once(client, 'open');
+      const clientClosed = once(client, 'close');
+      await auth.sessions.revoke(administrator.sessionId);
+      await clientClosed;
+      const relayClose = vi.fn();
+      resolveRoute({
+        host: '127.0.0.1',
+        port: (tcp.address() as AddressInfo).port,
+        relayed: true,
+        close: relayClose,
+      });
+      await vi.waitFor(() => expect(relayClose).toHaveBeenCalledTimes(1));
+      expect(await connections()).toBe(0);
+    });
+
+    it('중계를 열지 못하면 원인을 기록하고 브라우저 연결을 닫는다', async () => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      vi.spyOn(gateway, 'open').mockRejectedValue(
+        new Error('같은 망 중계를 열지 못했습니다.'),
+      );
+      const client = connect(service.issue(administrator, lanVnc).ticket);
+      client.on('error', () => undefined);
+      await new Promise((resolve) => client.once('close', resolve));
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'remote-desktop.route-failed',
+          reason: '같은 망 중계를 열지 못했습니다.',
+        }),
+      );
+      expect(await connections()).toBe(0);
     });
   });
 

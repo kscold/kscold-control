@@ -28,9 +28,15 @@ import type {
   DesktopProtocol,
 } from './remote-desktop-targets.service';
 import {
+  DESKTOP_NETWORK_GATEWAY,
+  type DesktopRoute,
+  type IDesktopNetworkGateway,
+} from '../../domain/gateways/desktop-network.gateway.interface';
+import {
   encodeInstruction,
   InstructionReader,
   rdpHandshake,
+  type RdpParameters,
 } from '../../infrastructure/gateways/guacamole-protocol';
 
 const PATHS: Record<DesktopProtocol, string> = {
@@ -80,6 +86,8 @@ export class RemoteDesktopService
     @Inject(USER_REPOSITORY) private readonly users: IUserRepository,
     private readonly sessionVerifier: SessionVerifier,
     private readonly sessionConnections: SessionConnectionRegistry,
+    @Inject(DESKTOP_NETWORK_GATEWAY)
+    private readonly desktopNetwork: IDesktopNetworkGateway,
   ) {}
 
   issue(user: JwtPayload, connection?: DesktopConnection) {
@@ -89,7 +97,10 @@ export class RemoteDesktopService
       );
     const settings = this.settings();
     const protocol = connection?.protocol ?? 'vnc';
-    if (protocol === 'rdp') this.guacd();
+    if (protocol === 'rdp') {
+      this.guacd();
+      if (this.desktopNetwork.relaying()) this.bridgeHost();
+    }
     const now = Date.now();
     for (const [key, value] of this.tickets) {
       if (value.expires <= now || value.userId === user.id)
@@ -158,6 +169,25 @@ export class RemoteDesktopService
         'RDP 중계 서버(guacd)가 설정되지 않았습니다. GUACD_HOST 를 확인하세요.',
       );
     return { host, port };
+  }
+
+  // 같은 망 중계를 쓰면 guacd 는 대상 대신 이 서버의 중계 포트로 와야 함. guacd 가 도커 안이면 host.docker.internal 처럼 그쪽에서 이 서버를 부르는 이름.
+  private bridgeHost() {
+    const host = this.config.get<string>('REMOTE_DESKTOP_BRIDGE_HOST')?.trim();
+    if (!host)
+      throw new ServiceUnavailableException(
+        '같은 망 중계를 쓰는 RDP 는 REMOTE_DESKTOP_BRIDGE_HOST 를 설정해야 합니다.',
+      );
+    return host;
+  }
+
+  // guacd 에 넘길 RDP 접속 주소. 중계 중이면 guacd 쪽에서 본 이 서버 이름과 중계 포트를 씀.
+  private rdpTarget(ticket: DesktopTicket, route: DesktopRoute): RdpParameters {
+    return {
+      hostname: route.relayed ? this.bridgeHost() : route.host,
+      port: route.port,
+      ...ticket.credentials,
+    };
   }
 
   onApplicationBootstrap() {
@@ -243,16 +273,14 @@ export class RemoteDesktopService
   }
 
   private connect(client: WebSocket, ticket: DesktopTicket) {
-    const { userId, sessionId, host, port } = ticket;
+    const { userId, sessionId } = ticket;
     this.sockets.add(client);
-    // 주소·계정은 브라우저 입력이 아니라 저장 시 검증한 대상 값만 씀.
-    const target =
-      ticket.protocol === 'rdp'
-        ? createConnection(this.guacd())
-        : createConnection({ host, port });
     // RDP 는 명령 단위로 직접 중계하므로 바이트 스트림을 만들지 않음.
     const stream =
       ticket.protocol === 'vnc' ? createWebSocketStream(client) : undefined;
+    // 대상까지 가는 길(같은 망 중계 포함)이 열린 뒤에 TCP 를 이음.
+    let route: DesktopRoute | undefined;
+    let target: Socket | undefined;
     let closed = false;
     const close = () => {
       if (closed) return;
@@ -262,13 +290,17 @@ export class RemoteDesktopService
       clearInterval(check);
       clearInterval(heartbeat);
       unbindSession();
-      if (stream) target.unpipe(stream);
-      stream?.unpipe(target);
-      target.removeAllListeners('data');
+      if (target && stream) {
+        target.unpipe(stream);
+        stream.unpipe(target);
+      }
+      target?.removeAllListeners('data');
       client.removeAllListeners('message');
-      target.destroy();
+      target?.destroy();
       stream?.destroy();
       client.terminate();
+      // 같은 망 중계 도우미도 이 연결과 함께 끝냄.
+      route?.close();
       this.sockets.delete(client);
       this.cleanup.delete(client);
       this.logger.log({ event: 'remote-desktop.disconnected', userId });
@@ -304,38 +336,62 @@ export class RemoteDesktopService
       alive = true;
     });
     this.cleanup.set(client, close);
-    target.once('connect', () => {
-      if (closed) return;
-      if (ticket.protocol === 'rdp') {
-        this.bridgeGuacamole(
-          client,
-          target,
-          ticket,
-          () => {
-            clearTimeout(connectionTimeout);
-            this.logger.log({ event: 'remote-desktop.connected', userId });
-          },
-          close,
-        );
-        return;
-      }
-      clearTimeout(connectionTimeout);
-      if (stream) target.pipe(stream).pipe(target);
-      this.logger.log({ event: 'remote-desktop.connected', userId });
-    });
-    target.on('error', close);
-    target.on('close', close);
     stream?.on('error', close);
     stream?.once('close', close);
     client.on('error', close);
     client.once('close', close);
+    // 주소·계정은 브라우저 입력이 아니라 저장 시 검증한 대상 값만 씀.
+    this.desktopNetwork
+      .open(ticket.host, ticket.port)
+      .then((opened) => {
+        // 길이 열리는 사이에 끊겼으면 연 길(중계 도우미)을 바로 닫음.
+        if (closed) return opened.close();
+        route = opened;
+        const rdp =
+          ticket.protocol === 'rdp'
+            ? this.rdpTarget(ticket, opened)
+            : undefined;
+        const socket = createConnection(
+          rdp ? this.guacd() : { host: opened.host, port: opened.port },
+        );
+        target = socket;
+        socket.once('connect', () => {
+          if (closed) return;
+          if (rdp) {
+            this.bridgeGuacamole(
+              client,
+              socket,
+              rdp,
+              () => {
+                clearTimeout(connectionTimeout);
+                this.logger.log({ event: 'remote-desktop.connected', userId });
+              },
+              close,
+            );
+            return;
+          }
+          clearTimeout(connectionTimeout);
+          if (stream) socket.pipe(stream).pipe(socket);
+          this.logger.log({ event: 'remote-desktop.connected', userId });
+        });
+        socket.on('error', close);
+        socket.on('close', close);
+      })
+      .catch((error: unknown) => {
+        this.logger.warn({
+          event: 'remote-desktop.route-failed',
+          userId,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+        close();
+      });
   }
 
   // guacd 와 핸드셰이크를 마친 뒤 명령 단위로 중계함. 브라우저가 보내는 내부 명령(opcode "")은 guacd 로 넘기지 않음.
   private bridgeGuacamole(
     client: WebSocket,
     target: Socket,
-    ticket: DesktopTicket,
+    rdp: RdpParameters,
     ready: () => void,
     close: () => void,
   ) {
@@ -357,13 +413,7 @@ export class RemoteDesktopService
         if (index === -1) return;
         const first = instructions[index];
         if (first.opcode === 'args') {
-          target.write(
-            rdpHandshake(first.args, {
-              hostname: ticket.host,
-              port: ticket.port,
-              ...ticket.credentials,
-            }),
-          );
+          target.write(rdpHandshake(first.args, rdp));
           instructions = instructions.slice(index + 1);
           const ready = instructions.findIndex(
             (item) => item.opcode === 'ready',
