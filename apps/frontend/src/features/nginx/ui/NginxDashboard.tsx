@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Globe,
   CheckCircle,
+  Loader2,
   XCircle,
   RefreshCw,
   Lock,
@@ -36,6 +37,9 @@ export function NginxDashboard() {
 
   const sitesHook = useNginxSites();
   const configHook = useNginxConfig();
+  const { test } = configHook;
+  const testing = test.status === 'testing';
+  const testOutput = test.status === 'complete' ? test.result : null;
   const certsHook = useNginxCerts();
   const { certificates, renewal, loadCerts } = certsHook;
   const counts = {
@@ -84,10 +88,17 @@ export function NginxDashboard() {
         </h2>
         <div className="flex gap-2 flex-wrap">
           <button
+            type="button"
             onClick={configHook.handleTest}
-            className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition"
+            disabled={testing}
+            aria-busy={testing}
+            className="flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg transition disabled:opacity-60"
           >
-            <CheckCircle size={15} />
+            {testing ? (
+              <Loader2 size={15} className="motion-safe:animate-spin" />
+            ) : (
+              <CheckCircle size={15} />
+            )}
             테스트
           </button>
           {canWrite && (
@@ -127,35 +138,41 @@ export function NginxDashboard() {
         })}
       </div>
 
-      {configHook.testOutput && (
+      {(testOutput || test.status === 'unavailable') && (
         <div
-          className={`mb-4 p-3 rounded-lg border text-sm font-mono whitespace-pre-wrap break-words ${
-            configHook.testOutput.success
+          role={testOutput?.success ? 'status' : 'alert'}
+          className={`mb-4 p-3 rounded-lg border text-sm [overflow-wrap:anywhere] ${
+            testOutput?.success
               ? 'bg-green-950 border-green-700 text-green-300'
               : 'bg-red-950 border-red-700 text-red-300'
           }`}
         >
-          <div className="flex items-center gap-2 mb-1">
-            {configHook.testOutput.success ? (
-              <CheckCircle size={14} className="text-green-400" />
+          <div className="flex items-center gap-2">
+            {testOutput?.success ? (
+              <CheckCircle size={16} className="shrink-0 text-green-400" />
             ) : (
-              <XCircle size={14} className="text-red-400" />
+              <XCircle size={16} className="shrink-0 text-red-400" />
             )}
             <span className="font-bold">
-              {configHook.testOutput.success
-                ? 'nginx -t 성공'
-                : 'nginx -t 실패'}
+              {!testOutput
+                ? '설정 테스트 결과를 확인하지 못했습니다.'
+                : testOutput.success
+                  ? 'nginx -t 성공'
+                  : 'nginx -t 실패'}
             </span>
             <button
-              onClick={() => configHook.setTestOutput(null)}
+              type="button"
+              onClick={configHook.clearTest}
               aria-label="테스트 결과 닫기"
               title="닫기"
-              className="ml-auto grid size-11 place-items-center text-gray-400 hover:text-gray-300"
+              className="ml-auto grid size-11 shrink-0 place-items-center text-gray-300 hover:text-white"
             >
               <X size={16} />
             </button>
           </div>
-          {configHook.testOutput.output}
+          {testOutput?.output && (
+            <p className="whitespace-pre-wrap font-mono">{testOutput.output}</p>
+          )}
         </div>
       )}
 
