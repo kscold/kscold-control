@@ -13,6 +13,17 @@ const GiB = 1024 ** 3;
 const overview: StorageOverview = {
   measuredAt: '2026-10-29T01:00:00.000Z',
   host: { totalBytes: 228 * GiB, usedBytes: 214 * GiB, freeBytes: 14 * GiB },
+  externalVolumes: [
+    {
+      name: 'Backup',
+      mountPath: '/Volumes/Backup',
+      fileSystem: 'apfs',
+      readOnly: false,
+      totalBytes: 114 * GiB,
+      usedBytes: 24 * GiB,
+      freeBytes: 90 * GiB,
+    },
+  ],
   dockerVm: {
     path: '/home/example/vm/datadisk',
     allocatedBytes: 62 * GiB,
@@ -164,6 +175,36 @@ describe('StorageOverviewView', () => {
     expect(
       screen.queryByRole('link', { name: 'Docker 관리' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('연결된 USB·외장 디스크와 여유 공간을 보여주고 없거나 못 읽으면 구분해 알린다', async () => {
+    const { unmount } = renderView();
+    const section = await screen.findByRole('region', {
+      name: '연결된 디스크',
+    });
+    expect(section).toHaveTextContent('Backup');
+    expect(section).toHaveTextContent('90.0 GiB 남음');
+    expect(section).toHaveTextContent('/Volumes/Backup · apfs');
+    unmount();
+
+    vi.mocked(storageService.getOverview).mockResolvedValue({
+      ...overview,
+      externalVolumes: [],
+    });
+    const empty = renderView();
+    expect(
+      await screen.findByText('연결된 USB·외장 디스크 없음'),
+    ).toBeInTheDocument();
+    empty.unmount();
+
+    vi.mocked(storageService.getOverview).mockResolvedValue({
+      ...overview,
+      externalVolumes: null,
+    });
+    renderView();
+    expect(
+      await screen.findByText('연결된 디스크 확인 불가'),
+    ).toBeInTheDocument();
   });
 
   it('측정 실패와 0을 구분하고 일부 측정값이 빠져도 나머지 결과는 볼 수 있다', async () => {

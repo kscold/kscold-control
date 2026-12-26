@@ -64,6 +64,54 @@ function UsageBar({ ratio, tone }: { ratio: number; tone: Tone }) {
   );
 }
 
+function ExternalVolumes({
+  volumes,
+}: {
+  volumes: StorageOverview['externalVolumes'];
+}) {
+  return (
+    <section
+      aria-label="연결된 디스크"
+      className="border-b border-gray-800 pb-4"
+    >
+      <h2 className="text-sm font-medium text-gray-300">연결된 디스크</h2>
+      {volumes === null ? (
+        <p className="mt-1 text-sm text-gray-400">연결된 디스크 확인 불가</p>
+      ) : volumes.length === 0 ? (
+        <p className="mt-1 text-sm text-gray-400">
+          연결된 USB·외장 디스크 없음
+        </p>
+      ) : (
+        <ul className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+          {volumes.map((volume) => (
+            <li key={volume.mountPath} className="min-w-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="truncate font-medium text-white">
+                  {volume.name}
+                </span>
+                <span
+                  className={`tabular-nums text-sm ${VALUE_CLASS[hostTone(volume)]}`}
+                >
+                  {formatSize(volume.freeBytes)} 남음
+                </span>
+              </div>
+              <UsageBar
+                ratio={volume.usedBytes / Math.max(volume.totalBytes, 1)}
+                tone={hostTone(volume)}
+              />
+              <p className="mt-1 truncate text-xs text-gray-400">
+                {volume.mountPath} · {volume.fileSystem || '형식 모름'} · 전체{' '}
+                {formatSize(volume.totalBytes)}
+                {volume.readOnly && ' · 읽기 전용'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function DockerUsageSummary({ docker }: { docker: StorageOverview['docker'] }) {
   const { hasPermission } = usePermissions();
   if (!docker)
@@ -357,6 +405,7 @@ export function StorageOverviewView() {
                 )}
             </section>
           </div>
+          <ExternalVolumes volumes={overview.externalVolumes} />
           <DockerUsageSummary docker={overview.docker} />
           <StorageUsageList overview={overview} />
         </>

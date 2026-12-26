@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { resolveDockerHost } from '../../../common/utils/docker-host.util';
 import {
   parseDfUsedBytes,
+  parseExternalMounts,
   sumDeletedOpenFiles,
   toDockerUsageSnapshot,
   type DockerSystemDfJson,
@@ -15,6 +16,7 @@ import type { IStorageInspectionGateway } from '../../domain/gateways/storage-in
 import type {
   DiskUsage,
   DockerUsageSnapshot,
+  ExternalVolume,
 } from '../../domain/types/storage.type';
 
 const execFileAsync = promisify(execFile);
@@ -57,6 +59,30 @@ export class HostStorageInspectionGateway implements IStorageInspectionGateway {
     const totalBytes = stats.blocks * stats.bsize;
     const freeBytes = stats.bavail * stats.bsize;
     return { totalBytes, freeBytes, usedBytes: totalBytes - freeBytes };
+  }
+
+  async externalVolumes(): Promise<ExternalVolume[]> {
+    const mounts = parseExternalMounts(await this.run('mount', [], 10_000));
+    const volumes = await Promise.all(
+      mounts.map(async (mount) => {
+        try {
+          const stats = await fs.promises.statfs(mount.mountPath);
+          const totalBytes = stats.blocks * stats.bsize;
+          const freeBytes = stats.bavail * stats.bsize;
+          return {
+            ...mount,
+            name: path.basename(mount.mountPath),
+            totalBytes,
+            freeBytes,
+            usedBytes: totalBytes - freeBytes,
+          };
+        } catch {
+          // 재는 사이에 빠진 디스크는 목록에서 뺀다
+          return null;
+        }
+      }),
+    );
+    return volumes.filter((volume) => volume !== null);
   }
 
   dockerVmDiskPath(): string {

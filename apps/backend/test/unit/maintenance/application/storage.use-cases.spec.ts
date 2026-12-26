@@ -19,6 +19,17 @@ function gateway(
       usedBytes: 172 * GiB,
       freeBytes: 56 * GiB,
     }),
+    externalVolumes: vi.fn().mockResolvedValue([
+      {
+        name: 'Backup',
+        mountPath: '/Volumes/Backup',
+        fileSystem: 'apfs',
+        readOnly: false,
+        totalBytes: 114 * GiB,
+        usedBytes: 24 * GiB,
+        freeBytes: 90 * GiB,
+      },
+    ]),
     dockerVmDiskPath: vi.fn().mockReturnValue('/home/example/vm/datadisk'),
     dockerVmAllocatedBytes: vi.fn().mockResolvedValue(62 * GiB),
     dockerVmUsedBytes: vi.fn().mockResolvedValue(47 * GiB),
@@ -44,6 +55,9 @@ describe('저장공간 유스케이스', () => {
     const overview = await new GetStorageOverviewUseCase(gateway()).execute();
 
     expect(overview.host?.freeBytes).toBe(56 * GiB);
+    expect(overview.externalVolumes).toEqual([
+      expect.objectContaining({ name: 'Backup', freeBytes: 90 * GiB }),
+    ]);
     expect(overview.dockerVm).toMatchObject({
       allocatedBytes: 62 * GiB,
       usedBytes: 47 * GiB,

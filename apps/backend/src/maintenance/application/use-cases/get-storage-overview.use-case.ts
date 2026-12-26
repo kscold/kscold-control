@@ -58,22 +58,25 @@ export class GetStorageOverviewUseCase {
     };
 
     const folders = storageFolders();
-    const [host, allocated, used, held, docker, sizes] = await Promise.all([
-      attempt('맥 디스크', () => this.gateway.hostDisk()),
-      attempt('도커 VM 디스크', () => this.gateway.dockerVmAllocatedBytes()),
-      attempt('VM 안 사용량', () => this.gateway.dockerVmUsedBytes()),
-      attempt('VM이 열어 둔 파일', () => this.gateway.heldDeletedFiles()),
-      attempt('도커 사용량', () => this.gateway.dockerUsage()),
-      Promise.all(
-        folders.map((folder) =>
-          attempt(folder.label, () => this.gateway.folderSize(folder.path)),
+    const [host, externalVolumes, allocated, used, held, docker, sizes] =
+      await Promise.all([
+        attempt('맥 디스크', () => this.gateway.hostDisk()),
+        attempt('외장 디스크', () => this.gateway.externalVolumes()),
+        attempt('도커 VM 디스크', () => this.gateway.dockerVmAllocatedBytes()),
+        attempt('VM 안 사용량', () => this.gateway.dockerVmUsedBytes()),
+        attempt('VM이 열어 둔 파일', () => this.gateway.heldDeletedFiles()),
+        attempt('도커 사용량', () => this.gateway.dockerUsage()),
+        Promise.all(
+          folders.map((folder) =>
+            attempt(folder.label, () => this.gateway.folderSize(folder.path)),
+          ),
         ),
-      ),
-    ]);
+      ]);
 
     return {
       measuredAt: new Date(),
       host,
+      externalVolumes,
       dockerVm:
         allocated === null
           ? null

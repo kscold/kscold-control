@@ -5,6 +5,15 @@ export interface DiskUsage {
   freeBytes: number;
 }
 
+/** 맥에 꽂은 USB·외장 디스크처럼 따로 연결된 볼륨 */
+export interface ExternalVolume extends DiskUsage {
+  name: string;
+  mountPath: string;
+  /** apfs·exfat 같은 파일 시스템 이름 */
+  fileSystem: string;
+  readOnly: boolean;
+}
+
 /**
  * 도커 VM 디스크 — 맥에서 차지하는 크기와 VM 안에서 실제로 쓰는 크기.
  * 둘의 차이는 VM 안에서 지웠지만 맥에 아직 돌려주지 않은 공간이다.
@@ -72,6 +81,8 @@ export interface StorageFolder extends StorageFolderDefinition {
 export interface StorageOverview {
   measuredAt: Date;
   host: DiskUsage | null;
+  /** 연결된 외장 볼륨. 읽지 못하면 null, 연결된 것이 없으면 빈 배열 */
+  externalVolumes: ExternalVolume[] | null;
   dockerVm: DockerVmDisk | null;
   docker: DockerUsageSnapshot | null;
   folders: StorageFolder[];
