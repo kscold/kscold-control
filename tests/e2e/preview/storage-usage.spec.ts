@@ -11,6 +11,17 @@ const GiB = 1024 ** 3;
 const overview = {
   measuredAt: '2026-10-13T12:00:00.000Z',
   host: { totalBytes: 80 * GiB, freeBytes: 17 * GiB, usedBytes: 63 * GiB },
+  externalVolumes: [
+    {
+      name: 'Backup',
+      mountPath: '/Volumes/Backup',
+      fileSystem: 'apfs',
+      readOnly: false,
+      totalBytes: 114 * GiB,
+      usedBytes: 24 * GiB,
+      freeBytes: 90 * GiB,
+    },
+  ],
   dockerVm: {
     path: '/example/vm',
     allocatedBytes: 35 * GiB,

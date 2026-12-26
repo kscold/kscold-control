@@ -75,7 +75,7 @@ function ExternalVolumes({
       className="border-b border-gray-800 pb-4"
     >
       <h2 className="text-sm font-medium text-gray-300">연결된 디스크</h2>
-      {volumes === null ? (
+      {volumes == null ? (
         <p className="mt-1 text-sm text-gray-400">연결된 디스크 확인 불가</p>
       ) : volumes.length === 0 ? (
         <p className="mt-1 text-sm text-gray-400">
