@@ -1,12 +1,29 @@
 import {
   CONTAINER_LAYER_WARNING_BYTES,
   parseDfUsedBytes,
+  parseExternalMounts,
   parseFstrimBytes,
   sumDeletedOpenFiles,
   toDockerUsageSnapshot,
 } from '@/maintenance/domain/policies/storage.policy';
 
 describe('저장공간 정책', () => {
+  it('mount 출력에서 /Volumes 아래 보이는 외장 볼륨만 고른다', () => {
+    const output = [
+      '/dev/disk3s1 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)',
+      'map auto_home on /System/Volumes/Data/home (autofs, automounted, nobrowse)',
+      '/dev/disk5s1 on /Volumes/Game Drive (apfs, local, nodev, nosuid, journaled, noowners)',
+      '/dev/disk6s1 on /Volumes/CAMERA (msdos, local, nodev, nosuid, read-only, noowners)',
+      '/dev/disk7s1 on /Volumes/Hidden (apfs, local, nobrowse)',
+      '',
+    ].join('\n');
+
+    expect(parseExternalMounts(output)).toEqual([
+      { mountPath: '/Volumes/Game Drive', fileSystem: 'apfs', readOnly: false },
+      { mountPath: '/Volumes/CAMERA', fileSystem: 'msdos', readOnly: true },
+    ]);
+  });
+
   it('df 출력의 마지막 줄에서 사용 중인 바이트를 읽는다', () => {
     const output =
       '   1B-blocks        Used       Avail\n105087164416 30033080320 69668704256\n';

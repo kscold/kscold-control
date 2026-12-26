@@ -1,4 +1,8 @@
-import type { DiskUsage, DockerUsageSnapshot } from '../types/storage.type';
+import type {
+  DiskUsage,
+  DockerUsageSnapshot,
+  ExternalVolume,
+} from '../types/storage.type';
 
 /**
  * 맥 디스크·도커 VM 디스크·도커 사용량·폴더 크기를 읽는 포트.
@@ -7,6 +11,8 @@ import type { DiskUsage, DockerUsageSnapshot } from '../types/storage.type';
 export interface IStorageInspectionGateway {
   /** 맥 데이터 볼륨의 전체·사용·여유 공간 */
   hostDisk(): Promise<DiskUsage>;
+  /** /Volumes 아래 연결된 USB·외장 디스크와 각 여유 공간 */
+  externalVolumes(): Promise<ExternalVolume[]>;
   /** 도커 VM 디스크 파일 경로 */
   dockerVmDiskPath(): string;
   /** 도커 VM 디스크 파일이 맥에서 실제로 차지하는 크기 */

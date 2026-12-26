@@ -20,6 +20,7 @@ function storageGateway(
 ): IStorageInspectionGateway {
   return {
     hostDisk: vi.fn(),
+    externalVolumes: vi.fn(),
     dockerVmDiskPath: () => '/home/example/vm/datadisk',
     dockerVmAllocatedBytes: vi
       .fn()

@@ -108,6 +108,14 @@ export interface StorageDiskUsage {
   freeBytes: number;
 }
 
+/** 맥에 꽂은 USB·외장 디스크 */
+export interface StorageExternalVolume extends StorageDiskUsage {
+  name: string;
+  mountPath: string;
+  fileSystem: string;
+  readOnly: boolean;
+}
+
 export interface StorageDockerVmDisk {
   path: string;
   /** 맥에서 VM 디스크 파일이 실제로 차지하는 크기 */
@@ -153,6 +161,8 @@ export interface StorageFolder {
 export interface StorageOverview {
   measuredAt: string;
   host: StorageDiskUsage | null;
+  /** 읽지 못하면 null, 연결된 디스크가 없으면 빈 배열 */
+  externalVolumes: StorageExternalVolume[] | null;
   dockerVm: StorageDockerVmDisk | null;
   docker: {
     containers: StorageContainer[];
