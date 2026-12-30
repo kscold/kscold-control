@@ -19,6 +19,7 @@ export const KEYSYM = {
   up: 0xff52,
   right: 0xff53,
   down: 0xff54,
+  f3: 0xffc0,
 } as const;
 
 // 미국 배열 기준 키 자리(KeyboardEvent.code) → [그냥 누름, Shift 누름]
@@ -49,6 +50,18 @@ export function physicalKeysym(
   const pair = US_KEYS[event.code];
   if (!pair || /^[\x20-\x7e]$/.test(event.key)) return undefined;
   return (event.shiftKey ? pair[1] : pair[0]).charCodeAt(0);
+}
+
+// 내 컴퓨터의 한/영 전환 키. 윈도우 한글 자판의 한/영 키와, 맥·윈도우에서 한/영으로 쓰는 Caps Lock.
+// 그대로 보내면 원격 맥은 대문자 잠금만 바꾸므로 원격 맥 입력 소스 전환으로 바꿔 보냄
+export function isInputSwitchKey(
+  event: Pick<KeyboardEvent, 'code' | 'key'>,
+): boolean {
+  return (
+    event.code === 'CapsLock' ||
+    event.code === 'Lang1' ||
+    event.key === 'HangulMode'
+  );
 }
 
 // 같이 누르는 키 묶음: 순서대로 누르고 거꾸로 뗌
@@ -120,8 +133,16 @@ export const MAC_INPUT_SWITCH: MacShortcut = {
 };
 
 // 같은 맥에서 접속하면 내 맥이 먼저 가져가서 원격으로 못 보내는 단축키
+// 자동 가림 Dock 은 원격 화면 맨 아래 끝에 마우스가 닿지 않으면 안 나와서 키로 띄움
+export const MAC_DOCK: MacShortcut = {
+  label: 'Dock 보기',
+  keys: '⌃ F3',
+  keysyms: [KEYSYM.control, KEYSYM.f3],
+};
+
 export const MAC_SHORTCUTS: readonly MacShortcut[] = [
   MAC_INPUT_SWITCH,
+  MAC_DOCK,
   {
     label: 'Mission Control',
     keys: '⌃ ↑',

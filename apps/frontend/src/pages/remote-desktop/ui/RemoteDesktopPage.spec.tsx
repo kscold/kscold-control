@@ -637,6 +637,42 @@ describe('원격 데스크톱 화면', () => {
     ).toBeNull();
   });
 
+  it('내 컴퓨터의 한/영 키와 Caps Lock 은 원격 맥 입력 소스 전환으로 보내고 noVNC 에 넘기지 않는다', async () => {
+    const canvas = await connectMac();
+    const toggle = [
+      [0xffe3, null, true],
+      [0x20, null, true],
+      [0x20, null, false],
+      [0xffe3, null, false],
+    ];
+    // 윈도우·맥에서 한/영으로 쓰는 Caps Lock
+    fireEvent.keyDown(canvas, { key: 'CapsLock', code: 'CapsLock' });
+    fireEvent.keyUp(canvas, { key: 'CapsLock', code: 'CapsLock' });
+    expect(fixture.sendKey.mock.calls).toEqual(toggle);
+    fixture.sendKey.mockClear();
+    // 윈도우 한글 자판의 한/영 키. 눌러 둔 채 반복되면 한 번만 바꿈
+    fireEvent.keyDown(canvas, { key: 'HangulMode', code: 'AltRight' });
+    fireEvent.keyDown(canvas, {
+      key: 'HangulMode',
+      code: 'AltRight',
+      repeat: true,
+    });
+    fireEvent.keyUp(canvas, { key: 'HangulMode', code: 'AltRight' });
+    expect(fixture.sendKey.mock.calls).toEqual(toggle);
+    expect(fixture.novncKeys).toEqual([]);
+  });
+
+  it('Dock 버튼은 자동 가림 Dock 을 띄우는 ⌃F3 을 보낸다', async () => {
+    await connectMac();
+    fireEvent.click(screen.getByRole('button', { name: '원격 맥 Dock 보기' }));
+    expect(fixture.sendKey.mock.calls).toEqual([
+      [0xffe3, null, true],
+      [0xffc0, null, true],
+      [0xffc0, null, false],
+      [0xffe3, null, false],
+    ]);
+  });
+
   it('맥 연결의 화면 키보드는 한글을 두벌식 키로 바꿔 보낸다', async () => {
     await connectMac();
     const input = screen.getByLabelText('원격 키 입력') as HTMLInputElement;

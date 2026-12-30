@@ -14,6 +14,7 @@ import {
   Keyboard,
   Hand,
   Languages,
+  PanelBottom,
   Command,
 } from 'lucide-react';
 import { api } from '@/shared/api';
@@ -42,6 +43,8 @@ import {
   macTyping,
   needsCredentials,
   physicalKeysym,
+  isInputSwitchKey,
+  MAC_DOCK,
   protocolOf,
   useRemoteTargets,
   wakeLabel,
@@ -167,6 +170,14 @@ export default function RemoteDesktopPage() {
     const down = (event: KeyboardEvent) => {
       const target = client.current;
       if (!target?.sendKey || target.viewOnly) return;
+      if (isInputSwitchKey(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat)
+          for (const [keysym, pressed] of chord(MAC_INPUT_SWITCH.keysyms))
+            target.sendKey(keysym, null, pressed);
+        return;
+      }
       const keysym = physicalKeysym(event);
       if (keysym === undefined) return;
       event.preventDefault();
@@ -183,6 +194,11 @@ export default function RemoteDesktopPage() {
       target.sendKey(pressed, event.code, true);
     };
     const up = (event: KeyboardEvent) => {
+      if (client.current?.sendKey && isInputSwitchKey(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const keysym = held.get(event.code);
       if (keysym === undefined) return;
       held.delete(event.code);
@@ -435,6 +451,17 @@ export default function RemoteDesktopPage() {
           >
             <Languages size={16} />
             <span className="desktop-label">한/영</span>
+          </button>
+          <button
+            className={button}
+            aria-label="원격 맥 Dock 보기"
+            title={`원격 맥에 ${MAC_DOCK.keys} 보내기`}
+            disabled={viewOnly}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => sendShortcut(MAC_DOCK.keysyms)}
+          >
+            <PanelBottom size={16} />
+            <span className="desktop-label">Dock</span>
           </button>
           <button
             className={button}
