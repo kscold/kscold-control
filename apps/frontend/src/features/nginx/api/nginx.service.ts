@@ -103,7 +103,7 @@ export class NginxApiService extends BaseApiService {
       const { data } = await api.post<NginxCommandResult>(
         `${this.basePath}/test`,
       );
-      return data;
+      return commandResult(data);
     } catch (error) {
       this.logError('NginxApiService', 'testConfig', error);
       this.handleError(error, 'Nginx 설정 테스트에 실패했습니다.');
@@ -115,7 +115,7 @@ export class NginxApiService extends BaseApiService {
       const { data } = await api.post<NginxCommandResult>(
         `${this.basePath}/reload`,
       );
-      return data;
+      return commandResult(data);
     } catch (error) {
       this.logError('NginxApiService', 'reloadNginx', error);
       this.handleError(error, 'Nginx 리로드에 실패했습니다.');
@@ -291,6 +291,12 @@ export class NginxApiService extends BaseApiService {
 }
 
 export const nginxService = new NginxApiService();
+
+function commandResult(data: NginxCommandResult) {
+  if (typeof data?.success !== 'boolean' || typeof data.output !== 'string')
+    throw new Error('Nginx 명령 응답 형식이 올바르지 않습니다.');
+  return data;
+}
 
 function isDnsResult(data: DnsCheckResult): boolean {
   return (

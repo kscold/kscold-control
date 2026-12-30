@@ -1,38 +1,44 @@
 import { useState } from 'react';
 import { useModalStore } from '@/shared/model';
 import { nginxService } from '../api/nginx.service';
+import type { NginxCommandResult } from './nginx.types';
+
+type TestState =
+  | { status: 'idle' | 'testing' | 'unavailable' }
+  | { status: 'complete'; result: NginxCommandResult };
 
 export function useNginxConfig() {
-  const [testOutput, setTestOutput] = useState<{
-    success: boolean;
-    output: string;
-  } | null>(null);
+  const [test, setTest] = useState<TestState>({ status: 'idle' });
   const [reloading, setReloading] = useState(false);
-
   const { showAlert } = useModalStore();
 
   const handleTest = async () => {
-    const data = await nginxService.testConfig();
-    setTestOutput(data);
+    setTest({ status: 'testing' });
+    try {
+      const result = await nginxService.testConfig();
+      setTest({ status: 'complete', result });
+    } catch {
+      setTest({ status: 'unavailable' });
+    }
   };
 
   const handleReload = async () => {
     setReloading(true);
     try {
       const data = await nginxService.reloadNginx();
-      if (data.success) {
-        showAlert('Nginx가 성공적으로 리로드됐습니다.');
-      } else {
-        showAlert(`리로드 실패: ${data.output}`);
-      }
+      showAlert(
+        data.success ? '리로드 요청 성공' : `리로드 실패: ${data.output}`,
+      );
+    } catch {
+      showAlert('리로드 요청 결과를 확인하지 못했습니다.');
     } finally {
       setReloading(false);
     }
   };
 
   return {
-    testOutput,
-    setTestOutput,
+    test,
+    clearTest: () => setTest({ status: 'idle' }),
     reloading,
     handleTest,
     handleReload,
