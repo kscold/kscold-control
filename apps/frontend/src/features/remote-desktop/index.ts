@@ -17,7 +17,9 @@ export {
   toRemotePoint,
 } from './lib/display-fit';
 export {
+  MAC_DOCK,
   MAC_INPUT_SWITCH,
+  isInputSwitchKey,
   MAC_SHORTCUTS,
   chord,
   hangulKeys,
